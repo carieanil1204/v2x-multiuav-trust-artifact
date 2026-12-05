@@ -1,0 +1,1 @@
+Rows cross_tau* (ci_all_cells.csv) and handover ON-OFF (ci_paired_comparisons.csv) were removed on 2026-11-25: they scored the runway sweep on 7 attackers (n=105). The paper scores the 5 targeted attackers (n=75): see ci_runway_n75.csv and ci_runway_n75_paired.csv.

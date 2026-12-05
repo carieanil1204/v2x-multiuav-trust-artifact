@@ -1,0 +1,40 @@
+frozen 2026-11-23T17:07:26+05:30
+git HEAD: 9e2a790b84cce423074b2aa4c52b08c378f8d0a1  (working tree has untracked docs/paper_draft2/ctrl_rerun/frozen_v2/results_v2)
+kernel: 7.0.0-43-generic  gcc: gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0  cmake: cmake version 4.2.3
+system python: Python 3.14.4  ns3-env python: Python 3.10.20
+ollama: ollama version is 0.32.15
+NAME                       ID              SIZE      MODIFIED     
+llama3:latest              365c0bd3c000    4.7 GB    3 months ago    
+
+sha256 of frozen files:
+c5311d559699e534c666ceb4740efe536509c240817e0cad20a24e7e0c022088  ./analysis/compute_handover_fpr.py
+02e4a93661d55eee412e9db86fc26e3455c0328c00e72e100232300192034a3b  ./analysis/parse_crossing_relative_results.py
+8f55fda044ac715883d78c8c24337113c2bdd84b4abcd4b83d0441a50323d654  ./analysis/plot_fig1_architecture.py
+6ad932a2415b7d676ab37233d831e1dcc80d29f891f40aee4119aaf2848f69b3  ./analysis/plot_fig3_validation_matrix.py
+bcf36732c1c77b7f9b203b374028ba8620490572a9bbec5e1fa07cda6a5100b1  ./analysis/plot_fig5_cusum_schematic.py
+74ff262a98e65f6a6683bdfa6ba2ce01a86939e9e6ec2eb0850734416a83325f  ./analysis/plot_fig6_fig7_fig8.py
+d34b96ae62d98aecbd2c1a47ba3eda613b58ebdb79ea207bb76eaef96ed879a3  ./analysis/plot_handover_curve.py
+1ee70af0ed278170e1aecf0bf41da4cf321703eb2db9ee1ff36f61e257c31106  ./analysis/verify_tables.py
+cab8e73849edb903d670beda3118c26779880e364e582003cdf8b70beacca290  ./frozen.env
+e561ba19629b88a50629060633d04048bf1c1c6aa357f381c64cf30e901a7610  ./pipeline/bridge/edge_cloud_bridge_v8_handover_passthrough.py
+36d4c4bf671b99202fd5a7fb3447a6720488fb65b4b759f22d7bb6fa3f2d025b  ./pipeline/cloud/ai_cloud_llm_v85_zoneaware.py
+bf24d0d1e4f1ad4b9b74f399b0884325f9a81c90d740945dcf1891af6371ccd2  ./pipeline/configs/experiment_multiuav_handover_defense.conf
+bbb2c577f7e007fc182514a41ab5393e95ff4cdbcca40e4cf2921f3a1cd467ff  ./pipeline/coordinator/trust_coordinator_v2_handover_defense.py
+1dfc4fe784621a5ec629be360734464a0a952219aaa0e345e3036afc4d96d56d  ./pipeline/edge/edge_ai_server_v91_handover_defense_hybrid_veremi.py
+83a70ef45c3cbbc8e5decf38c9410674ddde041ccb60b3754cde7270d70f7a73  ./pipeline/edge/edge_ai_server_v91_handover_defense.py
+8f50752a6259bf57fd959215eb06ecb148e9abd3f98ba522981dcfd576aac62d  ./scripts/launch_pipeline_workstation_hybrid_veremi.sh
+97ff1c61a9889477602820d276e6b872f0be220c13917d17536f498d5297dfdb  ./scripts/run_attack_type_robustness_15seed.sh
+dc1fbbd7fdf9cea46e600371de1b96551636150e79ad17d456402035d270ba19  ./scripts/run_crossing_bisect2_15seed.sh
+9854f0f2527a4289ef24fb17f0e7a0a106defc37d8805533c1ff8d706d7c6d81  ./scripts/run_crossing_relative_stress.sh
+035e95931b1c15631dc991a041063b23e306f6eec899ba1adb182aaef137b6ce  ./scripts/run_crossing_sweep_pass2.sh
+8c5e2676b7d0fd16541e2431380de95dec282f8a5f55f134d9ce7c9a2a62bd55  ./scripts/run_handover_tunable.sh
+6bd90ae452e641281de0874981dc597d8f10cde2f1a281421787ac74031d50af  ./scripts/run_table_xii_packet_loss_15seed.sh
+ac60e2267c6e5abf1b110a417323006e234e652a1194a32a5265aa6bb98da5f0  ./scripts/run_table_xiv_scalability_15seed.sh
+937a1685996c776b48eed2cfd6f380bf4a520b2c190db2efe60f505d1a715ea1  ./scripts/run_table_xv_overlap_guard_15seed.sh
+3f29ada87dcbb33272df220cd6d84bc5b66af7f01af35affb4508140f9281a4e  ./scripts/stop_pipeline_workstation.sh
+da3f94e31ba1edf4b85ef9ee028818d4042b6db64b111565c5deb06305abc707  ./sim/ns3.41-unified_v91_multiuav_handover_defense-optimized
+e9dbe866aab6e188ad3411e305f96ff7849598c01904dbd1aad0af982be265f5  ./sim/unified_v91_multiuav_handover_defense.cc
+
+live files vs frozen (must be identical at launch):
+same ns-allinone-3.41/ns-3.41/scratch/unified_v91_multiuav_handover_defense.cc
+same ns-allinone-3.41/ns-3.41/build/scratch/ns3.41-unified_v91_multiuav_handover_defense-optimized

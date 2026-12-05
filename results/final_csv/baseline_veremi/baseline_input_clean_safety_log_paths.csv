@@ -1,0 +1,16 @@
+condition,seed,proposed_honest,proposed_false_positive,proposed_FPR_percent,log_path
+CLEAN_HONEST,1,10,0,0.0,/home/srmap-jc205/research/projects/v2x-multiuav-trust/results_v2/grid/clean_loss1/ON_seed1_x560_720_t36.log
+CLEAN_HONEST,2,10,0,0.0,/home/srmap-jc205/research/projects/v2x-multiuav-trust/results_v2/grid/clean_loss1/ON_seed2_x560_720_t36.log
+CLEAN_HONEST,3,10,0,0.0,/home/srmap-jc205/research/projects/v2x-multiuav-trust/results_v2/grid/clean_loss1/ON_seed3_x560_720_t36.log
+CLEAN_HONEST,4,10,0,0.0,/home/srmap-jc205/research/projects/v2x-multiuav-trust/results_v2/grid/clean_loss1/ON_seed4_x560_720_t36.log
+CLEAN_HONEST,5,10,0,0.0,/home/srmap-jc205/research/projects/v2x-multiuav-trust/results_v2/grid/clean_loss1/ON_seed5_x560_720_t36.log
+CLEAN_HONEST,6,10,0,0.0,/home/srmap-jc205/research/projects/v2x-multiuav-trust/results_v2/grid/clean_loss1/ON_seed6_x560_720_t36.log
+CLEAN_HONEST,7,10,0,0.0,/home/srmap-jc205/research/projects/v2x-multiuav-trust/results_v2/grid/clean_loss1/ON_seed7_x560_720_t36.log
+CLEAN_HONEST,8,10,0,0.0,/home/srmap-jc205/research/projects/v2x-multiuav-trust/results_v2/grid/clean_loss1/ON_seed8_x560_720_t36.log
+CLEAN_HONEST,9,10,0,0.0,/home/srmap-jc205/research/projects/v2x-multiuav-trust/results_v2/grid/clean_loss1/ON_seed9_x560_720_t36.log
+CLEAN_HONEST,10,10,0,0.0,/home/srmap-jc205/research/projects/v2x-multiuav-trust/results_v2/grid/clean_loss1/ON_seed10_x560_720_t36.log
+CLEAN_HONEST,11,10,0,0.0,/home/srmap-jc205/research/projects/v2x-multiuav-trust/results_v2/grid/clean_loss1/ON_seed11_x560_720_t36.log
+CLEAN_HONEST,12,10,0,0.0,/home/srmap-jc205/research/projects/v2x-multiuav-trust/results_v2/grid/clean_loss1/ON_seed12_x560_720_t36.log
+CLEAN_HONEST,13,10,0,0.0,/home/srmap-jc205/research/projects/v2x-multiuav-trust/results_v2/grid/clean_loss1/ON_seed13_x560_720_t36.log
+CLEAN_HONEST,14,10,0,0.0,/home/srmap-jc205/research/projects/v2x-multiuav-trust/results_v2/grid/clean_loss1/ON_seed14_x560_720_t36.log
+CLEAN_HONEST,15,10,0,0.0,/home/srmap-jc205/research/projects/v2x-multiuav-trust/results_v2/grid/clean_loss1/ON_seed15_x560_720_t36.log

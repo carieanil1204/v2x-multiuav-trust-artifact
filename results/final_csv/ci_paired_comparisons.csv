@@ -1,0 +1,4 @@
+comparison,seeds,diff_pp,boot_lo,boot_hi,seeds_a_better,seeds_equal,seeds_b_better
+CUSUM ON-OFF final config loss0,15,0.0,0.0,0.0,0,15,0
+CUSUM ON-OFF final config loss20,15,0.0,0.0,0.0,0,15,0
+CUSUM ON-OFF weak evidence,15,13.3,9.5,17.1,12,3,0

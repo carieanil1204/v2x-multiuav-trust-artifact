@@ -1,0 +1,2 @@
+experiment,condition,valid_seeds,honest,false_positive,overall_FPR_percent,result
+clean_cusum_safety,CLEAN_HONEST,15,150,0/150,0.0,PASS

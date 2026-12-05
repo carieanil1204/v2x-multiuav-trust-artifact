@@ -1,0 +1,16 @@
+experiment,condition,seed,honest,false_positive,FPR_percent
+clean_cusum_safety,CLEAN_HONEST,1,10,0,0.0
+clean_cusum_safety,CLEAN_HONEST,2,10,0,0.0
+clean_cusum_safety,CLEAN_HONEST,3,10,0,0.0
+clean_cusum_safety,CLEAN_HONEST,4,10,0,0.0
+clean_cusum_safety,CLEAN_HONEST,5,10,0,0.0
+clean_cusum_safety,CLEAN_HONEST,6,10,0,0.0
+clean_cusum_safety,CLEAN_HONEST,7,10,0,0.0
+clean_cusum_safety,CLEAN_HONEST,8,10,0,0.0
+clean_cusum_safety,CLEAN_HONEST,9,10,0,0.0
+clean_cusum_safety,CLEAN_HONEST,10,10,0,0.0
+clean_cusum_safety,CLEAN_HONEST,11,10,0,0.0
+clean_cusum_safety,CLEAN_HONEST,12,10,0,0.0
+clean_cusum_safety,CLEAN_HONEST,13,10,0,0.0
+clean_cusum_safety,CLEAN_HONEST,14,10,0,0.0
+clean_cusum_safety,CLEAN_HONEST,15,10,0,0.0

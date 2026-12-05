@@ -1,0 +1,1530 @@
+% Scientific Reports / Springer Nature template conversion
+% Manuscript text preserved from the supplied source; only template commands changed.
+\documentclass[pdflatex,sn-nature]{sn-jnl}
+
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{amsthm}
+\usepackage[title]{appendix}
+\usepackage{xcolor}
+\usepackage{textcomp}
+\usepackage{manyfoot}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{placeins}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{bookmark}
+
+\emergencystretch=1em
+\hbadness=10000
+\vbadness=10000
+\raggedbottom
+
+\begin{document}
+
+\title[Mobility-Aware Multi-UAV Edge--Cloud Trust Management for Falsified
+Vehicular Beacon Detection under Handover and Packet Loss]{Mobility-Aware Multi-UAV Edge--Cloud Trust Management for Falsified
+Vehicular Beacon Detection under Handover and Packet Loss}
+
+\author[1]{\fnm{Devineni} \sur{Turvi}}
+\author*[1]{\fnm{Anil} \sur{Carie}}\email{anil.c@srmap.edu.in}
+\author[1]{\fnm{Satish} \sur{Anamalamudi}}
+\author[1]{\fnm{Isaac} \sur{Osei}}
+\author[2]{\fnm{Mekala Sanjeev} \sur{Kumar}}
+
+\affil[1]{\orgdiv{Department of Computer Science and Engineering}, \orgname{SRM University-AP}, \orgaddress{\state{Andhra Pradesh}, \country{India}}}
+\affil[2]{\orgdiv{Department of Computer Science and Engineering}, \orgname{KLU Hyderabad}, \orgaddress{\city{Bowrampet}, \postcode{500043}, \state{Telangana}, \country{India}}}
+
+\abstract{UAV-assisted vehicular networks face dependability challenges from dynamic connectivity, fragmented observations, and beacon falsification. Existing trust-management approaches evaluate observations independently, losing evidence as vehicles cross monitoring regions. This paper proposes a mobility-aware multi-UAV edge--cloud trust-management framework sustaining trust assessment across UAV boundaries, integrating physical evidence fusion, Bayesian trust evolution, guarded CUSUM-based suspicion tracking, conservative confirmation, and adaptive enforcement, with a cross-UAV continuity mechanism preserving discounted trust parameters and warning streaks during handover. Evaluated via ns-3 simulations under falsified-beacon attacks, packet loss, and increasing vehicle density, the framework detects 101 of 105 attackers (96.19\%) with no false demotion among 45 honest-vehicle decisions over 15 seeds (ten vehicles, seven attackers, one frozen configuration; false-positive upper bound 7.9\%). Trust-state continuity brings detection forward when the post-crossing observation runway is short, adding 24 to 48 percentage points for runways of 1.0 to 1.4\,s, and has no effect at 1.5\,s. Guarded CUSUM adds no detections when physical evidence is strong and adds 13.3 points when that evidence is weakened. Detection stays at 96.19\% for packet loss from 0\% to 20\%, while a clean-safe local segment-reset VeReMi-style baseline falls to 82.86\% (a 13.33-point gain at 20\% loss, exact McNemar $p=0.00012$). Detection is lower for timestamp-only attacks under loss (50.48\% at 20\% loss) and falls to 51.88\% with 50 vehicles.}
+
+\keywords{Connected vehicles; falsified beacon detection; misbehavior detection; UAV-assisted vehicular networks; edge computing; trust management; Bayesian trust; CUSUM; handover; VeReMi}
+
+\maketitle
+
+\section{Introduction}
+Vehicles that support cooperative awareness, collision avoidance, traffic coordination, and infrastructure-assisted autonomous driving rely on periodic beacon messages carrying timestamp, position, speed, heading, lane, and other mobility data. Neighboring vehicles, roadside infrastructure, UAV-assisted monitors, and edge servers use these beacons to make time-sensitive decisions, so beacon correctness matters directly. Because the wireless medium is open, an attacker can falsify position, manipulate speed, corrupt timestamps, or inject stealthy and adaptive misbehavior into a beacon stream with little effort. Cooperative perception then degrades, trust decisions get misled, and the dependability of the wider intelligent transportation system suffers as a result.
+
+Misbehavior detection has attracted substantial attention in vehicular networks, particularly since reproducible benchmarks such as VeReMi made systematic comparison possible \cite{veremi}. Existing work spans plausibility checks, physical-consistency validation, machine-learning classifiers, federated learning, and trust-management mechanisms \cite{andradeSalazar2022VCADS,ilango2022NPFADS,campos2024FLMisbehavior,siddiqui2021SurveyTrustIoV}. Physical-consistency detectors suit safety-critical vehicular systems well because they exploit interpretable relationships among beacon fields, including timestamp continuity, feasible displacement, speed consistency, heading behavior, and lane-level plausibility, rather than opaque learned features. Most of these detectors stop at the message level. They can say whether a given beacon looks physically plausible, but they say little about how suspicion should carry over once the vehicle moves and a different monitor starts watching it.
+
+That gap matters in UAV-assisted vehicular edge networks specifically. UAVs and distributed edge nodes extend coverage, reduce latency, and keep safety-critical applications running in regions where fixed infrastructure is sparse or overloaded \cite{vehFogSurvey2023,hao2024UAVVehicularFRL}. Mobility introduces a handover problem alongside these benefits: a vehicle can leave one UAV's coverage for another's while its suspicious behavior is still being tallied. If nothing carries the trust state across that boundary, the evidence gathered before the handover is lost and the receiving monitor starts from zero. Packet loss and overlap-region ambiguity make this worse by fragmenting the evidence stream at exactly the moment consistent decisions matter most.
+
+Handover in vehicular edge as well as MEC networks has been extensively studied, mostly in relation to service continuity, comprising task migration, latencies, packet transmission, and application-state transfer \cite{qi2021SocialHandover, monir2022SeamlessHandover, ali2024EdgeFogFederation}. The related research avenue of collaborative misbehavior detection has looked into the exchange of knowledge or model parameters between the nodes of the infrastructure \cite{sedar2024KnowledgeTransfer}. Such studies have shown the feasibility of cross-edge collaboration; however, they do not deal with the specific case studied in this paper, that is, the transfer of security-related trust state as opposed to application state or model parameters. Partially computed suspicion score is used to trigger warnings and demotion penalties; therefore, the transfer of this value across zones should be performed with caution. Blind transfer of data may lead to undeserved penalties; on the other hand, refusal to transfer it provides attackers with the opportunity to time their handover.
+
+Trust-management research supplies a further piece. Bayesian trust models, dynamic thresholding, adaptive trust evaluation, and temporal change-point techniques such as CUSUM have been used to make detection more robust against uncertainty, on--off behavior, and non-stationary attacks \cite{siddiqui2021SurveyTrustIoV,abidi2025CAMSI,comert2021change,liu2025QART}. Trust decisions in this work generally accumulate over time rather than resting on a single observation. What most of this literature does not question is the assumption of a fixed monitoring authority. Bayesian trust evidence, temporal anomaly scores, and safety guards are typically defined as if the observer never changes, which breaks down as soon as a vehicle crosses a UAV or edge coverage boundary.
+
+This paper addresses that gap with a mobility-aware multi-UAV
+edge--cloud trust-management framework built to keep trust
+assessment continuous across UAV coverage boundaries. It combines
+physical-consistency evidence extraction, Bayesian trust evolution, guarded
+CUSUM-based temporal suspicion accumulation, Bayesian conservative
+confirmation, and adaptive trust enforcement into a single decision pipeline.
+
+The most important distinction between previous research is the continuity of the trust state between UAVs. Rather than making a decision on the observations made without any consideration of the past, the model takes into account the trust information that would help make the decision and makes sure that the information is communicated to the next UAV as the vehicle moves into the next coverage region, thus helping the receiving UAV to use the evidence that the vehicle has built up so far for its security decision.
+
+While past research has made significant progress towards detecting information falsification, much of it has taken the assumption that there is no break in the observation by a stationary monitor or an isolated decision window where abnormal behavior is assessed. Such an assumption is impossible to hold in a UAV-based vehicular network because of the movement of vehicles from one coverage area to another.
+
+Detecting anomalous vehicle behavior is therefore only part of the
+problem; keeping trust decisions reliable once observation itself is
+fragmented by mobility is the harder part. A trust-management framework
+for multi-UAV vehicular networks needs to preserve security-relevant
+evidence across UAV boundaries, accumulate temporal suspicion reliably,
+and enforce decisions without producing unnecessary false positives.
+
+The major contributions of this paper are summarized as follows:
+
+\begin{itemize}
+
+\item A mobility-aware multi-UAV edge--cloud trust-management architecture
+is proposed for falsified-beacon detection in dynamic vehicular networks.
+The architecture integrates distributed UAV edge intelligence with
+cloud-assisted trust analytics while maintaining lightweight edge decision
+capability, realized through per-beacon evidence extraction and Bayesian
+trust updating (Algorithm~\ref{alg:evidence_bayesian}).
+
+\item A cross-UAV trust-state continuity mechanism is introduced to preserve
+decision-relevant security evidence during vehicle mobility. Unlike
+traditional handover mechanisms that primarily maintain communication
+connectivity, the proposed approach maintains trust information required for
+consistent security decisions across UAV boundaries
+(Algorithm~\ref{alg:handover_transfer}).
+
+\item A guarded CUSUM temporal verification scheme is used alongside Bayesian trust evolution and conservative confirmation as a backup accumulator that matters when per-beacon evidence is weak, while limiting early trust degradation and incorrect demotion (Algorithm~\ref{alg:cusum_confirmation}).
+\item An evaluation methodology based on ns-3 simulations includes attack diversity, packet-loss resistance, component ablation, baseline, and scalability tests, all run under one frozen configuration with 15 seeds per cell. No false demotions were observed in any attack-scenario configuration with honest vehicles present, except one demotion in the overlap-guard-disabled ablation; the false-positive upper bound is 7.9\% per configuration (95\% Wilson bound on $0/45$), and the decision rule of Algorithm~\ref{alg:trust_decision} is conservative by design.
+\end{itemize}
+
+The evaluation focuses on the question of whether mobility-awareness of trust state increases decision reliability in the case of fragmentary evidence due to UAV handover and communication loss. In all packet loss and attack variants experiments, a single significant limitation can be noted, attacks relying solely on timestamp manipulation are more sensitive to communication loss than other physical attacks.
+
+\section{Related Work}
+\label{sec:related_work}
+
+This section surveys prior work relevant to the proposed mobility-aware multi-UAV edge--cloud trust-management framework. It is organized around three research streams: misbehavior detection and trust accumulation, UAV/edge-assisted handover and collaborative detection, and safety-preserving enforcement. The gap this paper targets follows at the end.
+
+\subsection{Misbehavior Detection and Trust Accumulation}
+\label{subsec:rw_misbehavior_detection}
+
+The problem of misbehavior detection (MBD) in cooperative intelligent transportation systems is an extensively studied research area. Approaches have been classified in reviews based on their being data-centric or node-centric, with some key issues remaining in evaluating consistency and reproducibility~\cite{vdh_survey}. VeReMi benchmark data and its extension set a standard for benchmarks including attack traces, sensor errors, and labels~\cite{veremi,veremi_ext}. A significant number of subsequent works make use of such benchmarks, performing physical consistency and plausibility-based detection that checks the compatibility of reported position, velocity, heading, timestamp, and acceleration with the motion history of the vehicle. VCADS demonstrates such a method, validating Basic Safety Messages based on physical consistency ~\cite{andradeSalazar2022VCADS}. Detection improvements have been made using machine learning and federated learning classification within such benchmarks~\cite{ercan_ml,ilango2022NPFADS,campos2024FLMisbehavior}.
+
+Trust management strategies not only take into account the assessment of trust in each single message, but also consider the preservation of node-based trust over time, which was limited due to manually set weights and thresholds used by previous physical consistency checkers~\cite{siddiqui2021SurveyTrustIoV}. The Bayesian trust model complies with the Beta reputation model framework where positive and negative information are used to update the Beta distribution and the expected value of that distribution is the resulting trust~\cite{josang2002}.
+
+Infrastructure-assisted approaches, like CAMSI, generalize this framework using multi-modal fusion and adaptive weighting~\cite{abidi2025CAMSI}. 
+CUSUM sequential change detection leverages sustained deviations from individually insignificant observations and has been used for cyber-physical security and real-time attack detection in connected vehicles~\cite{page1954,zhang2019cusum,comert2021change}. 
+Adaptive Q-learning-based thresholding adds another dimension to the detection process~\cite{liu2025QART}.
+
+Physical consistency detection and learning based detector are concerned with determining if the given beacon is suspicious or not. Trust and temporal-based detectors which build up their case over time still make an assumption that there is a constant authority monitoring the network. No one has talked about how to maintain or enforce the suspicion when the observer, which could be a UAV or edge node, changes.
+
+\subsection{UAV-Assisted Handover and Collaborative Detection}
+\label{subsec:rw_uav_edge_handover}
+
+Historically, unmanned aerial vehicles (UAVs) have served as mobile monitoring nodes which help increase the coverage area and maintain continuity in service provision in the scenarios of scarce or congested fixed infrastructure. This involves UAV applications in the detection of malicious or selfish node attacks ~\cite{kerrache_uav}, hierarchical trust management in t~\cite{uavtrust2024}, fog and edge resources management in ~\cite{vehFogSurvey2023}, and adaptive real-time edge intelligence in ~\cite{hao2024UAVVehicularFRL}. None of the above techniques is designed to carry forward the trust state between handovers. Handover continues to be a well-researched area with respect to connectivity concerns. Trajectory prediction and sojourn time approaches have been used to avoid ping pong effects~\cite{qi2021SocialHandover}, and MEC/SDN based techniques can transfer tasks between RSUs~\cite{monir2022SeamlessHandover}, and edge-fog federation makes it possible to transfer authentication and application states between domains~\cite{ali2024EdgeFogFederation}.
+Collaborative cross-edge detection has also progressed, where transfer of knowledge between RSUs takes place without the possibility of any negative transfer~\cite{sedar2024KnowledgeTransfer}.
+
+These works show the feasibility of mobility-aware state transfer, albeit with goals oriented toward service continuity, authentication, or model knowledge rather than timely suspicion states specific to each vehicle. Trust states are distinct from regular application states in terms of security implications because trust state has the potential for being used as an incentive for punishment. Lack of data transfer can help an attacker escape undetected after the handover, while excessive transfer can unfairly punish a legitimate vehicle based on outdated information. A vehicle can be partially suspicious and cross a UAV border without any individual monitor having collected enough information to take action against it. Therefore, the problem is not about collaboration but continuing trust evaluation.
+
+\subsection{Safety-Preserving Trust Enforcement}
+\label{subsec:rw_safety_enforcement}
+
+Keeping false positives down matters in safety-critical vehicular applications, since wrongly isolating a vehicle degrades cooperation and system dependability. ETSI ITS misbehavior-reporting recommendations and IEEE 1609.2 security specifications reflect this requirement directly~\cite{etsi2020,ieee1609}. The literature increasingly manages this trade-off through adaptive thresholds, probabilistic trust fusion, and conservative confirmation~\cite{siddiqui2021SurveyTrustIoV,abidi2025CAMSI,liu2025QART}. Overlap-region safety remains less developed: partial observations from several overlapping monitors can support a weakly-evidenced BAN decision that ends up punishing an honest vehicle. The overlap BAN guard introduced in this work addresses that specific case by downgrading weak overlap-region BAN decisions to WARN unless the evidence is strong enough to support them.
+
+\subsection{Summary of Research Gap}
+\label{subsec:rw_gap}
+
+Table~\ref{tab:related_work_gap} summarizes how the proposed framework differs from prior research streams.
+
+\begin{table}[!htbp]
+\centering
+\caption{Positioning of the proposed framework with respect to related work.}
+\label{tab:related_work_gap}
+\footnotesize
+\renewcommand{\arraystretch}{1.25}
+\setlength{\tabcolsep}{4pt}
+
+\begin{tabularx}{\textwidth}{
+    >{\raggedright\arraybackslash}p{0.18\textwidth}
+    >{\raggedright\arraybackslash}p{0.24\textwidth}
+    >{\raggedright\arraybackslash}p{0.24\textwidth}
+    >{\raggedright\arraybackslash}X
+}
+\toprule
+\textbf{Research stream} &
+\textbf{Representative focus} &
+\textbf{Strength} &
+\textbf{Remaining gap addressed in this paper} \\
+\midrule
+
+VeReMi-style misbehavior detection
+&
+Beacon plausibility, physical consistency, and benchmark-based evaluation
+&
+Provides reproducible falsified-message detection and interpretable physical evidence
+&
+Does not fully address monitor mobility, trust-state persistence, or overlap-region safety during handover
+\\
+
+Physics-based detection
+&
+Consistency among timestamp, speed, position, heading, and other beacon fields
+&
+Provides lightweight and interpretable detection of infeasible mobility claims
+&
+Mainly detects suspicious messages but does not specify how suspicion should be transferred across UAV/edge monitors
+\\
+
+Machine-learning and federated detection
+&
+Supervised, semi-supervised, or federated classification of misbehavior
+&
+Improves classification capability and can reduce dependence on centralized data
+&
+Often remains benchmark-centric and does not directly address operational trust handover or false-demotion control
+\\
+
+Bayesian and adaptive trust management
+&
+Probabilistic trust update, adaptive thresholds, and multi-source trust fusion
+&
+Accumulates evidence under uncertainty and supports dynamic trust decisions
+&
+Usually assumes fixed monitoring domains and lacks explicit cross-UAV trust transfer with appropriate discounting
+\\
+
+CUSUM and sequential detection
+&
+Persistent anomaly accumulation and change-point detection
+&
+Detects weak but sustained deviations with low training requirements
+&
+Requires safety guards and handover-aware continuity when observations are fragmented
+\\
+
+Vehicular edge/UAV handover
+&
+Service continuity, task migration, latency, packet delivery, and application-state transfer
+&
+Demonstrates the feasibility of mobility-aware edge coordination
+&
+Transfers service or application state rather than punitive trust or suspicion state
+\\
+
+Collaborative edge detection
+&
+Knowledge transfer and collaborative misbehavior detection among infrastructure nodes
+&
+Supports cross-edge learning and detector adaptation
+&
+Transfers model knowledge rather than real-time vehicle-level trust state
+\\
+
+\textbf{Proposed framework}
+&
+Physical evidence, Bayesian trust, guarded CUSUM, trust handover, trust discounting, and overlap BAN guard
+&
+Preserves suspicious evidence across UAV handover while enforcing conservative demotion
+&
+Targets safe, mobility-aware trust management under handover, packet loss, and overlap ambiguity
+\\
+
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Existing approaches focus on malicious message detection, trust
+computation, or UAV-assisted communication as separate problems, and none
+of them explicitly preserves security-relevant trust evidence during UAV
+handover under communication degradation. This motivates the
+continuity-aware Bayesian trust framework with guarded temporal
+verification proposed here.
+
+\section{System Model and Problem Formulation}
+\label{sec:system_model}
+
+\subsection{Network Model}
+\label{subsec:network_model}
+
+We consider a UAV-assisted vehicular edge network in which connected vehicles travel along a road segment monitored by multiple UAV edge nodes. Let
+\(\mathcal{V}=\{v_1,v_2,\ldots,v_N\}\) denote the set of vehicles and
+\(\mathcal{U}=\{u_1,u_2,\ldots,u_M\}\) denote the set of UAV edge nodes. Each UAV is responsible for receiving vehicular beacons within its coverage zone and performing local trust evaluation. In the default configuration, two UAV edge zones are used to model a handover scenario in which vehicles transition from one monitoring region to another.
+
+Each UAV edge node is connected to an edge--cloud coordination layer. The edge nodes perform local evidence extraction and trust updates, while the coordinator supports cross-zone trust-state transfer when a vehicle moves from one UAV coverage region to another. This architectural style represents a distributed vehicular trust management system where decision making must not rely on a single fixed observer.
+
+\subsection{Vehicle Beacon Model}
+\label{subsec:beacon_model}
+
+Every vehicle will periodically broadcast a mobility beacon containing its reported status. The beacon generated by vehicle \(v_i\) at time \(t\) is represented as
+
+\begin{equation}
+\mathcal{B}_i(t)=\{i, \tau_i(t), x_i(t), y_i(t), s_i(t), \theta_i(t), \ell_i(t), b_i(t)\},
+\label{eq:beacon_model}
+\end{equation}
+
+where \(i\) is the vehicle identifier, \(\tau_i(t)\) is the reported timestamp, \(x_i(t)\) and \(y_i(t)\) are the reported position coordinates, \(s_i(t)\) is the reported speed, \(\theta_i(t)\) is the reported heading, \(\ell_i(t)\) is the reported lane, and \(b_i(t)\) denotes braking status. The braking indicator is defined as
+
+\begin{equation}
+b_i(t)=
+\begin{cases}
+1, & \text{vehicle braking},\\
+0, & \text{otherwise}.
+\end{cases}
+\label{eq:braking_status}
+\end{equation}
+
+The UAV that receives \(\mathcal{B}_i(t)\) compares the current beacon with previously observed beacons from the same vehicle. This comparison produces physical and temporal consistency evidence. For example, large position displacement over a short time interval, mismatch between speed and displacement, abnormal timestamp progression, or inconsistent lane behavior can indicate falsification.
+
+\subsection{Multi-UAV Edge Observation Model}
+\label{subsec:multi_uav_observation}
+
+Let \(z_i(t)\in\mathcal{U}\) denote the UAV zone observing vehicle \(v_i\) at time \(t\). As vehicles move along the road, \(z_i(t)\) may change. Therefore, the observation sequence of a vehicle may be split across multiple UAVs:
+
+\begin{equation}
+\mathcal{B}_i = \mathcal{B}_i^{u_1} \cup \mathcal{B}_i^{u_2} \cup \cdots \cup \mathcal{B}_i^{u_M},
+\label{eq:fragmented_observation}
+\end{equation}
+
+where \(\mathcal{B}_i^{u_j}\) is the set of beacons from vehicle \(v_i\) observed by UAV \(u_j\). A purely local detector that does not share state across UAVs can only use \(\mathcal{B}_i^{u_j}\) within its own segment. This causes evidence fragmentation because suspicious behavior may be distributed across UAV zones.
+
+This fragmentation is central to the problem studied in this work. When a distributed UAV monitor operates without trust-state continuity, it treats observations on either side of a handover boundary as unrelated evidence segments. The proposed mobility-aware trust-state transfer is designed to fix exactly this.
+
+\subsection{Handover Model}
+\label{subsec:handover_model}
+
+A handover event occurs when a vehicle moves from the coverage region of one UAV edge node to another. Let \(u_a\) be the source UAV and \(u_b\) be the target UAV. A handover event for vehicle \(v_i\) is represented as
+
+\begin{equation}
+h_i: u_a \rightarrow u_b.
+\label{eq:handover_event}
+\end{equation}
+
+During handover, the source UAV may have accumulated trust evidence about \(v_i\). If this evidence is discarded, the target UAV must restart observation from an uninformed state. To avoid this, the proposed framework transfers the vehicle trust state from \(u_a\) to \(u_b\). However, the transferred state is discounted to reduce over-dependence on stale or context-specific evidence.
+
+Let \(T_i^{u_a}(t)\) denote the trust state of vehicle \(v_i\) at the source UAV before handover. The target UAV initializes its trust state using a discounted version of the source state:
+
+\begin{equation}
+T_i^{u_b}(t^+) = \mathcal{D}_{\delta}\left(T_i^{u_a}(t^-)\right),
+\label{eq:handover_discount}
+\end{equation}
+
+where \(\mathcal{D}_{\delta}(\cdot)\) is the handover trust-discounting function and \(\delta\) is the discount factor. In this work, \(\delta=0.30\) is used as a mid-range setting; the sensitivity analysis could not separate the tested values.
+
+\subsection{Threat Model}
+\label{subsec:threat_model}
+
+The network contains both honest and malicious vehicles. Honest nodes report their mobility status in a consistent manner, with inconsistencies in reporting caused only by regular communication issues, including losses in packets and varying reception. Malicious nodes, on the other hand, manipulate one or more of the beacon’s fields, such as time stamp, location, speed, or mobility status, specifically to mislead the trust system.
+
+The attacker maintains control only over the beacon messages that it sends out. The attacker neither affects the UAV edge nodes, the edge-cloud manager, nor the trust management component, nor does it alter the observations collected by the honest vehicles. The proposed attack model deals with falsified information attacks at the message level and not the infrastructure level.
+
+Let \(\mathcal{M}\subset\mathcal{V}\) denote the set of malicious vehicles and \(\mathcal{H}=\mathcal{V}\setminus\mathcal{M}\) denote the set of honest vehicles. The trust framework must demote vehicles in \(\mathcal{M}\) while preserving vehicles in \(\mathcal{H}\).
+
+\subsection{Trust State and Decision Model}
+\label{subsec:trust_decision_model}
+
+The system maintains a trust state \(T_i(t)\) for each vehicle \(v_i\), summarizing its accumulated evidence, Bayesian trust parameters, warning history, CUSUM suspicion score, handover status, and confirmation information. Based on this state, the framework outputs one of three trust actions:
+
+\begin{equation}
+a_i(t) \in \{\text{SAFE}, \text{WARN}, \text{BAN}\}.
+\label{eq:trust_action}
+\end{equation}
+
+A SAFE decision marks normal behavior. A WARN decision marks suspicious behavior that requires continued monitoring. A BAN decision marks sufficiently confirmed malicious behavior and corresponds to the final demotion action recorded as \texttt{demoted=YES} in the evaluation logs. Routing every suspicious vehicle through WARN before it can reach BAN is intentional: it prevents isolated or weak evidence from triggering punishment immediately and gives the system time to accumulate stronger evidence before final demotion.
+
+\subsection{Problem Definition}
+\label{subsec:problem_definition}
+
+The objective is to design a mobility aware multi-UAV trust management system which achieves maximum detection rate with a near-zero false positive rate.
+
+\begin{equation}
+\max DR \quad \text{subject to} \quad FPR \approx 0,
+\label{eq:objective}
+\end{equation}
+
+under mobility-induced evidence fragmentation, UAV handover, packet loss, and heterogeneous falsification attacks (DR and FPR are defined formally in Section~\ref{sec:experimental_methodology}, Eqs.~\eqref{eq:dr}--\eqref{eq:fpr}).
+
+This formulation makes clear that the proposed system is not a local physical anomaly detector alone. As a distributed trust-management framework, it accumulates evidence over time, transfers trust across UAV zones, confirms suspicious behavior conservatively, and avoids unsafe demotion of honest vehicles.
+
+\section{Proposed Mobility-Aware Trust Management Framework}
+\label{sec:proposed_framework}
+
+\IfFileExists{figures/architecture.png}{%
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/architecture.png}
+\caption{Mobility-aware multi-UAV edge--cloud trust-management architecture.
+The cloud layer passively aggregates UAV and edge outputs for long-term
+analysis and model updates; active per-vehicle trust decisions are handled by
+edge and coordinator layers.}
+\label{fig:architecture}
+\end{figure}%
+}{}
+
+\subsection{Overview}
+\label{subsec:framework_overview}
+
+The proposed framework detects falsified vehicular beacons in a mobile multi-UAV edge environment while avoiding unsafe demotion of honest vehicles. It differs from a conventional physical-consistency detector in two ways. First, it does not make final decisions from isolated beacon-level violations; instead, it accumulates evidence over time using Bayesian trust updates and guarded CUSUM-based suspicion tracking. Second, it preserves trust-state continuity across UAV handover events by transferring discounted trust state from the source UAV to the target UAV.
+
+For each received beacon, the UAV edge node performs five operations: physical-consistency evidence extraction, Bayesian trust update, guarded temporal accumulation, confirmation-based decision making, and handover-aware trust transfer. The final action for a vehicle is selected from \(\{\text{SAFE}, \text{WARN}, \text{BAN}\}\). A WARN action represents suspicious but not yet sufficiently confirmed behavior, while a BAN action represents confirmed malicious behavior.
+
+Let \(T_i(t)\) denote the trust state of vehicle \(v_i\) at time \(t\). The trust state is represented as
+
+\begin{equation}
+T_i(t)=\{\alpha_i(t),\beta_i(t),C_i(t),n_i(t),w_i(t),z_i(t)\},
+\label{eq:trust_state}
+\end{equation}
+
+where \(\alpha_i(t)\) and \(\beta_i(t)\) denote benign and suspicious Bayesian evidence supports, respectively, \(C_i(t)\) is the guarded CUSUM score, \(n_i(t)\) is the number of valid observations, \(w_i(t)\) is the warning history, and \(z_i(t)\) is the current UAV zone.
+
+\paragraph{Design versus implementation.} The equations and algorithms of this section describe the design. The evaluated implementation differs from them in several respects (the Bayesian increments, the thresholds $\theta_B$, $\theta_W$, $\theta_V$ and $\theta_E$, the handover reset, and guarded CUSUM acting as an alternative route to a BAN decision); Section~\ref{subsec:implemented_rule} states the implemented rule, and where the two differ the implemented rule is the one evaluated.
+
+\subsection{Cloud Intelligence Layer}
+\label{subsec:cloud_intelligence}
+
+The proposed multi-UAV edge--cloud trust-management framework includes a
+cloud-based intelligence layer that functions as a \emph{global aggregator
+and policy repository}. In the current experiments, the cloud passively
+collects UAV-local trust states, historical observations, and aggregated
+metrics from multiple edge nodes. It disseminates global policies and
+situational awareness information but \textbf{does not directly influence
+per-UAV real-time trust computations}.
+
+Because the cloud remains passive in this configuration, every detection
+rate, false-positive rate, and ablation outcome reported here reflects
+UAV-edge intelligence alone. The cloud layer is designed to support
+future extensions, such as actively adjusting trust policies, running
+global anomaly detection, or optimizing cross-UAV handover decisions in
+real time.
+
+\textbf{Note:} In all experimental results reported in this paper, the cloud
+operates as a passive aggregator. Its potential active role is reserved for
+future work and not included in the quantitative evaluations.
+
+\subsection{Physical-Consistency Evidence Extraction}
+\label{subsec:physical_evidence}
+
+For each received beacon \(\mathcal{B}_i(t)\), the edge node extracts physical and temporal consistency evidence by comparing the reported state with the previously observed state of the same vehicle. The evidence vector is defined as
+
+\begin{equation}
+\mathbf{e}_i(t)=
+[e_i^{\tau}(t), e_i^{p}(t), e_i^{s}(t), e_i^{\theta}(t), e_i^{\ell}(t)],
+\label{eq:evidence_vector}
+\end{equation}
+
+where \(e_i^{\tau}(t)\), \(e_i^{p}(t)\), \(e_i^{s}(t)\), \(e_i^{\theta}(t)\), and \(e_i^{\ell}(t)\) represent timestamp, position, speed, heading, and lane-consistency evidence, respectively.
+
+The position residual is computed by comparing the reported displacement with the displacement expected from the reported speed and elapsed time. Let \(\Delta t=\tau_i(t)-\tau_i(t-1)\) and
+
+\begin{equation}
+d_i(t)=\sqrt{(x_i(t)-x_i(t-1))^2+(y_i(t)-y_i(t-1))^2}.
+\label{eq:observed_displacement}
+\end{equation}
+
+A position-consistency residual can be expressed as
+
+\begin{equation}
+r_i^{p}(t)=\left|d_i(t)-s_i(t)\Delta t\right|.
+\label{eq:position_residual}
+\end{equation}
+
+Similarly, a speed-consistency residual is obtained by comparing the reported speed with the speed implied by successive positions:
+
+\begin{equation}
+r_i^{s}(t)=\left|s_i(t)-\frac{d_i(t)}{\Delta t}\right|.
+\label{eq:speed_residual}
+\end{equation}
+
+A beacon is considered suspicious when one or more residuals exceed their corresponding tolerance thresholds. The resulting evidence is not directly converted into a final BAN decision. Instead, it is passed to the Bayesian and CUSUM modules for guarded accumulation.
+
+\subsection{Bayesian Trust Update}
+\label{subsec:bayesian_update}
+
+The Bayesian trust module accumulates benign and suspicious evidence for each
+vehicle. The trust state is modeled using two evidence counters:
+\(\alpha_i(t)\) for benign support and \(\beta_i(t)\) for suspicious support,
+following Bayesian reputation-based trust modeling
+principles~\cite{josang2002}. Given the extracted evidence vector
+\(\mathbf{e}_i(t)\), the edge node computes a suspicious-evidence score
+\(q_i(t)\in[0,1]\). A larger value of \(q_i(t)\) indicates stronger evidence
+of falsification.
+
+The Bayesian evidence update is defined as
+
+\begin{equation}
+\alpha_i(t)=\alpha_i(t-1)+\left(1-q_i(t)\right),
+\label{eq:alpha_update}
+\end{equation}
+
+\begin{equation}
+\beta_i(t)=\beta_i(t-1)+q_i(t).
+\label{eq:beta_update}
+\end{equation}
+
+The posterior maliciousness estimate is then computed as
+
+\begin{equation}
+P_i^{m}(t)=\frac{\beta_i(t)}{\alpha_i(t)+\beta_i(t)}.
+\label{eq:malicious_probability}
+\end{equation}
+
+A vehicle becomes increasingly suspicious only once suspicious evidence has had time to accumulate, so the framework avoids overreacting to a single suspicious beacon.
+
+Algorithm~\ref{alg:evidence_bayesian} summarizes the per-beacon evidence extraction and Bayesian trust update.
+
+\begin{algorithm}[!t]
+\caption{Physical-Consistency Evidence Extraction and Bayesian Trust Update}
+\label{alg:evidence_bayesian}
+\begin{algorithmic}[1]
+\REQUIRE Beacon $\mathcal{B}_i(t)$, previous state $(x_i(t-1),y_i(t-1),s_i(t-1))$, trust state $(\alpha_i(t-1),\beta_i(t-1))$
+\STATE Compute $\Delta t \leftarrow \tau_i(t)-\tau_i(t-1)$
+\STATE Compute observed displacement $d_i(t)$ \COMMENT{Eq.~\eqref{eq:observed_displacement}}
+\STATE Compute position residual $r_i^{p}(t)$ \COMMENT{Eq.~\eqref{eq:position_residual}}
+\STATE Compute speed residual $r_i^{s}(t)$ \COMMENT{Eq.~\eqref{eq:speed_residual}}
+\STATE Assemble evidence vector $\mathbf{e}_i(t) \leftarrow [e_i^{\tau}(t),e_i^{p}(t),e_i^{s}(t),e_i^{\theta}(t),e_i^{\ell}(t)]$
+\STATE Derive suspicious-evidence score $q_i(t)\in[0,1]$ from $\mathbf{e}_i(t)$
+\STATE Update $\alpha_i(t) \leftarrow \alpha_i(t-1)+(1-q_i(t))$ \COMMENT{Eq.~\eqref{eq:alpha_update}}
+\STATE Update $\beta_i(t) \leftarrow \beta_i(t-1)+q_i(t)$ \COMMENT{Eq.~\eqref{eq:beta_update}}
+\STATE Compute $P_i^{m}(t) \leftarrow \beta_i(t)/(\alpha_i(t)+\beta_i(t))$
+\RETURN $q_i(t)$, $P_i^{m}(t)$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Guarded CUSUM-Based Suspicion Accumulation}
+\label{subsec:cusum_accumulation}
+
+To overcome this limitation caused by decision-making based on stand-alone beacons, the model suggested will consider temporal information gathering using guarded CUSUM-based approach. Instead of immediately deciding on whether a vehicle is suspicious based on one stand-alone beacon, the system accumulates data about suspicious beacons over time.
+
+For vehicle \(v_i\), the guarded CUSUM score is updated as
+
+\begin{equation}
+C_i(t)=\max\left(0, C_i(t-1)+q_i(t)-\nu\right),
+\label{eq:cusum_update}
+\end{equation}
+
+where \(\nu\) is a drift (allowance) parameter that prevents ordinary small variations from accumulating indefinitely ($\nu=0.2$ in all experiments) and \(q_i(t)\) is the per-beacon suspicion score; in the evaluated configuration \(q_i(t)\) is the VeReMi-style physical-consistency score. A CUSUM alert is generated once the score reaches a threshold \(H\):
+
+\begin{equation}
+C_i(t)\geq H,
+\label{eq:cusum_alert}
+\end{equation}
+
+Each consecutive suspicious observation moves the cumulative suspicion score \(C_i(t)\) closer to this adaptive threshold.
+
+The CUSUM component runs in tandem with other protections. In particular, minimum-observation requirements and strength-of-evidence constraints are part of the process, making sure that merely having a high CUSUM value is not enough for demotion, but must also be backed up by adequate observations and other supporting evidence. This helps make the system work with time, without sacrificing safety from errors.
+
+\subsection{Bayesian Conservative Confirmation Gate}
+\label{subsec:bayesian_conservative_gate}
+
+Bayesian conservative confirmation gate combines the probabilistic measurement of trustworthiness with safety-oriented rules of decision-making to hinder the premature enforcement of trust. The gate requires sufficient evidence to be gathered before labeling the car as malicious.
+
+The conservative confirmation variable \(G_i(t)\) provides additional safety validation before final trust enforcement, verifying whether sufficient observation history and decision consistency exist for a potential BAN action.
+
+Let \(h_i(t)\in\{0,1\}\) denote the handover consistency indicator, where
+\(h_i(t)=1\) indicates that the transferred trust state satisfies the required
+continuity validation conditions.
+
+\begin{equation}
+G_i(t)=
+\mathbb{I}\left[
+n_i(t)\geq n_{\min}
+\land w_i(t)\geq w_{\min}
+\land h_i(t)=1
+\right]
+\label{eq:conservative_confirmation}
+\end{equation}
+
+where \(w_i(t)\) represents accumulated warning history, \(w_{\min}\) is the
+minimum warning-history threshold, and \(h_i(t)\) represents the handover
+consistency indicator.
+
+A vehicle becomes eligible for BAN only when multiple confirmation
+conditions are satisfied. The confirmation function \(\Gamma_i(t)\) is defined as:
+
+\begin{equation}
+\begin{aligned}
+\Gamma_i(t)=\mathbb{I}\bigl[{}
+&P_i^{m}(t)\geq \theta_B \land C_i(t)\geq H\\
+&\land\ G_i(t)=1
+\bigr],
+\end{aligned}
+\label{eq:confirmation_gate}
+\end{equation}
+
+where \(\theta_B\) is the Bayesian BAN threshold and \(G_i(t)\) denotes the
+Bayesian conservative confirmation outcome incorporating observation-count,
+warning-history, and handover-consistency validation. The indicator function
+\(\mathbb{I}[\cdot]\) returns 1 only when all required conditions are
+satisfied.
+
+Equation~\eqref{eq:confirmation_gate} states the design intent as a conjunction of conditions. The rule that is actually implemented and evaluated is given in Section~\ref{subsec:implemented_rule}, and differs from this conjunction in that guarded CUSUM is an alternative route to a BAN decision and not an additional requirement. \(G_i(t)\) represents conservative confirmation before final punishment: a BAN decision must be supported not only by local suspicion but also by stronger decision consistency. When evidence is suspicious but not sufficiently confirmed, the vehicle is assigned WARN rather than BAN.
+
+Algorithm~\ref{alg:cusum_confirmation} summarizes guarded temporal accumulation and conservative confirmation.
+
+\begin{algorithm}[!t]
+\caption{Guarded CUSUM Accumulation and Conservative Confirmation}
+\label{alg:cusum_confirmation}
+\begin{algorithmic}[1]
+\REQUIRE $q_i(t)$, $P_i^{m}(t)$, $C_i(t-1)$, observation count $n_i(t)$, warning history $w_i(t)$, handover indicator $h_i(t)$
+\STATE Update $C_i(t) \leftarrow \max(0,\, C_i(t-1)+q_i(t)-\nu)$ \COMMENT{Eq.~\eqref{eq:cusum_update}}
+\IF{$C_i(t) \geq H$}
+    \STATE Mark CUSUM alert active
+\ENDIF
+\STATE Compute $G_i(t) \leftarrow \mathbb{I}[n_i(t)\geq n_{\min} \land w_i(t)\geq w_{\min} \land h_i(t)=1]$ \COMMENT{Eq.~\eqref{eq:conservative_confirmation}}
+\STATE Compute $\Gamma_i(t) \leftarrow \mathbb{I}[P_i^{m}(t)\geq\theta_B \land C_i(t)\geq H \land G_i(t)=1]$ \COMMENT{Eq.~\eqref{eq:confirmation_gate}}
+\RETURN $C_i(t)$, $\Gamma_i(t)$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Cross-UAV Trust Handover}
+\label{subsec:trust_handover}
+
+When a vehicle moves from one UAV zone to another, the trust evidence accumulated by the source UAV may become unavailable to the target UAV unless explicitly transferred. To prevent this loss of evidence, the proposed framework performs cross-UAV trust handover.
+
+Let \(T_i^{u_a}(t^-)\) be the trust state of vehicle \(v_i\) at the source UAV \(u_a\) immediately before handover, and let \(T_i^{u_b}(t^+)\) be the initialized trust state at the target UAV \(u_b\) immediately after handover. The trust handover operation is defined as
+
+\begin{equation}
+T_i^{u_b}(t^+)=\mathcal{H}\left(T_i^{u_a}(t^-),\delta\right),
+\label{eq:trust_handover}
+\end{equation}
+
+where \(\mathcal{H}(\cdot)\) is the handover function and \(\delta\) is the handover trust-discount parameter.
+
+This allows the target UAV to continue trust evaluation with awareness of prior suspicious behavior rather than treating post-transition observations as disconnected evidence, which provides substantial benefits when malicious evidence is distributed across UAV zones.
+
+\subsection{Handover Trust Discounting}
+\label{subsec:handover_discounting}
+
+Directly transferring the full trust state may be unsafe because evidence collected in one zone may become stale or context-dependent after handover. Therefore, the proposed framework uses handover trust discounting. The discounted Bayesian evidence is computed as
+
+\begin{equation}
+\alpha_i^{u_b}(t^+) = \alpha_0 + \delta\left(\alpha_i^{u_a}(t^-)-\alpha_0\right),
+\label{eq:discount_alpha}
+\end{equation}
+
+\begin{equation}
+\beta_i^{u_b}(t^+) = \beta_0 + \delta\left(\beta_i^{u_a}(t^-)-\beta_0\right),
+\label{eq:discount_beta}
+\end{equation}
+
+where \(\delta\in[0,1]\). A smaller \(\delta\) reduces the influence of previous evidence, while a larger \(\delta\) transfers more history. This discounting prevents stale trust state from dominating future decisions while still preserving useful evidence across UAV boundaries.
+
+The same principle applies to warning history and temporal suspicion history, so after handover the target UAV starts with a cautious but informed trust state.
+
+Algorithm~\ref{alg:handover_transfer} summarizes cross-UAV trust handover with discounting.
+
+\begin{algorithm}[!t]
+\caption{Cross-UAV Trust Handover with Discounting}
+\label{alg:handover_transfer}
+\begin{algorithmic}[1]
+\REQUIRE Source trust state $T_i^{u_a}(t^-)=(\alpha_i^{u_a},\beta_i^{u_a},w_i,C_i)$, discount factor $\delta$
+\STATE Detect zone transition $u_a \rightarrow u_b$ for vehicle $v_i$
+\STATE $\alpha_i^{u_b}(t^+) \leftarrow \alpha_0+\delta(\alpha_i^{u_a}(t^-)-\alpha_0)$ \COMMENT{Eq.~\eqref{eq:discount_alpha}}
+\STATE $\beta_i^{u_b}(t^+) \leftarrow \beta_0+\delta(\beta_i^{u_a}(t^-)-\beta_0)$ \COMMENT{Eq.~\eqref{eq:discount_beta}}
+\STATE Carry over the warning and ban streaks $w_i$; reset the CUSUM statistic $C_i\leftarrow0$, the observation count and the recent-verdict window
+\STATE Set handover consistency indicator $h_i(t) \leftarrow 1$
+\RETURN $T_i^{u_b}(t^+)=(\alpha_i^{u_b},\beta_i^{u_b},w_i,0)$, $h_i(t)$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Impact of Handover-Aware Trust-State Continuity}
+
+A vehicle in a highly dynamic UAV-assisted network may transition between multiple UAV coverage regions during its communication lifetime. A conventional handover mechanism that initializes trust estimation independently at the newly associated UAV can lose accumulated behavioral evidence and delay suspicion confirmation. The proposed framework avoids this by performing handover-aware trust-state transfer, in which the Bayesian trust parameters \((\alpha,\beta)\) (discounted toward the prior \((\alpha_0,\beta_0)=(2,1)\)) and the warning and ban streaks are transferred through the cross-UAV trust-state manager, while the CUSUM statistic and the observation count restart at the crossing.
+
+Unlike a simple vehicle re-association mechanism, this approach preserves the temporal continuity of trust evaluation while applying a controlled discount factor \(\delta\) to account for possible changes in observation conditions. The receiving UAV edge node inherits previously accumulated evidence while excessive confidence propagation from outdated observations is prevented.
+
+A controlled handover-sensitive ablation experiment tested this effectiveness by comparing the handover-enabled configuration with a configuration where trust-state continuity mechanisms were disabled. Disabling trust-state continuity reduced detection when little post-crossing evidence was available, while the proposed cross-UAV continuity mechanism preserved detection capability without introducing additional false positives.
+
+The primary handover contribution is evaluated using the dedicated 15-seed runway sweep reported in Section~\ref{subsec:handover_results}, where cross-UAV trust-state continuity brings detection forward for runways up to $1.4\,\mathrm{s}$ and shows no difference at $1.5\,\mathrm{s}$, the largest runway tested.
+
+In the complete robustness evaluation using the final configuration, all experiments maintained zero fallback events and, with the overlap guard enabled, zero observed false demotions (45 honest decisions per configuration), which is consistent with trust-state transfer operating conservatively during mobility-induced UAV transitions; this is a bound on the false-positive rate, not a guarantee.
+
+\subsection{Overlap BAN Guard}
+\label{subsec:overlap_ban_guard}
+
+During UAV overlap or handover regions, a vehicle may be observed under partial or ambiguous context. Weak BAN decisions in such regions can create false demotions, especially when evidence is inherited from another UAV or when packet loss reduces observation continuity. To address this issue, the proposed framework introduces an overlap BAN guard.
+
+Let \(O_i(t)\in\{0,1\}\) indicate whether vehicle \(v_i\) is in an overlap or handover-sensitive region. Let \(P_i^{E}(t)\) denote the edge confidence score and \(P_i^{V}(t)\) denote the hard physical-evidence score. A weak overlap BAN is guarded when
+
+\begin{equation}
+O_i(t)=1
+\land
+P_i^{V}(t)<\theta_V
+\land
+P_i^{E}(t)<\theta_E,
+\label{eq:overlap_guard_condition}
+\end{equation}
+
+where \(\theta_V\) and \(\theta_E\) are the hard-evidence and edge-confidence thresholds, respectively.
+
+When this condition is satisfied, the decision is downgraded from BAN to WARN:
+
+\begin{equation}
+a_i(t)=\text{WARN} \quad \text{instead of} \quad \text{BAN}.
+\label{eq:overlap_guard_action}
+\end{equation}
+
+This mechanism preserves safety by preventing weak overlap-region evidence from causing final demotion. It does not suppress strongly supported BAN decisions, since BAN remains possible whenever hard physical evidence or sufficient edge confidence is available.
+
+\subsection{Decision Logic}
+\label{subsec:decision_logic}
+
+The final decision combines Bayesian suspicion, guarded CUSUM, confirmation, handover state, and overlap safety according to the following rule:
+
+\begin{equation}
+a_i(t)=
+\begin{cases}
+\text{BAN}, &
+\begin{gathered}
+\text{if } \Gamma_i(t)=1 \text{ and the}\\
+\text{overlap guard is not triggered},
+\end{gathered}\\
+\text{WARN}, &
+\begin{gathered}
+\text{if } P_i^{m}(t)\geq \theta_W\\
+\text{or } C_i(t)>0,
+\end{gathered}\\
+\text{SAFE}, & \text{otherwise},
+\end{cases}
+\label{eq:decision_rule}
+\end{equation}
+
+where \(\theta_W\) is the warning threshold. This rule ensures that suspicious vehicles are monitored early through WARN decisions, but final demotion requires stronger confirmation.
+
+Algorithm~\ref{alg:trust_decision} summarizes the final trust-decision logic.
+
+\begin{algorithm}[!t]
+\caption{Adaptive Trust Enforcement Procedure}
+\label{alg:trust_decision}
+\begin{algorithmic}[1]
+\REQUIRE Beacon evidence $\mathcal{B}_i(t)$
+\FOR{each vehicle $i$}
+    \STATE Evaluate confirmation gate $\Gamma_i(t)$
+    \IF{$\Gamma_i(t) = 1$}
+        \IF{$O_i(t)=1 \land P^V_i(t)<\theta_V \land P^E_i(t)<\theta_E$}
+            \STATE $a_i(t) \leftarrow \text{\text{WARN}}$ \COMMENT{overlap BAN guard}
+        \ELSE
+            \STATE $a_i(t) \leftarrow \text{\text{BAN}}$
+        \ENDIF
+    \ELSIF{$P^m_i(t) \ge \theta_W \lor C_i(t) > 0$}
+        \STATE $a_i(t) \leftarrow \text{\text{WARN}}$
+    \ELSE
+        \STATE $a_i(t) \leftarrow \text{\text{SAFE}}$
+    \ENDIF
+\ENDFOR
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Implemented Decision Rule}
+\label{subsec:implemented_rule}
+
+This subsection states the decision rule as it is implemented in the simulator and edge server that produced every result in Section~\ref{sec:results}. Where it differs from the idealized description above, the implemented rule is the one that was evaluated.
+
+\paragraph{Edge verdict.} For each beacon the edge server combines five consistency scores with fixed weights (default weights $0.30,0.20,0.25,0.20,0.15$, normalized to sum one) into a prior suspicion, blends it with the speed/position evidence of the current beacon into an edge evidence score, and forms a combined suspicion $p$. The cloud contribution to $p$ is set to zero in all reported runs, so the verdict reflects edge evidence only. The edge then applies an expected-utility (Nash) rule. A BAN candidate requires $p>p^{*}$ and $EU_{\mathrm{ban}}>EU_{\mathrm{trust}}$, where
+\begin{equation}
+EU_{\mathrm{ban}}=p\,R_b-(1-p)\,C_f,\qquad EU_{\mathrm{trust}}=(1-p)\,R_t-p\,C_c,
+\end{equation}
+with $R_b=1.5$, $C_f=0.5$, $R_t=1.0$ and $C_c=1.0$, which gives the static threshold $p^{*}=C_c/(R_b+C_c)=0.4$. A WARN verdict is issued for a warning streak with $p\geq0.15$ (and in a few weaker-evidence cases), and TRUST otherwise.
+
+\paragraph{UAV-side Bayesian state.} The UAV keeps a Beta reputation $(\alpha,\beta)$ per vehicle. A BAN verdict adds $3.0$ and a WARN verdict adds $3.0\,p_{\mathrm{edge}}$ to $\beta$ (both reduced by a credit discount), and a SAFE verdict adds $0.5\,(1-p_{\mathrm{edge}})$ to $\alpha$; the vehicle's suspicion is $\beta/(\alpha+\beta)$.
+
+\paragraph{Route 1: Nash confirmation.} A vehicle is banned through this route only when the edge verdict is BAN, $p_{\mathrm{edge}}$ exceeds an adaptive threshold $p^{*}=C_c/\bigl((1+\hat\rho)R_b+C_c\bigr)$ (where $\hat\rho$ is a Bayesian-weighted estimate of attacker density, equal to the static $0.4$ when $\hat\rho=0$), $EU_{\mathrm{ban}}>EU_{\mathrm{trust}}$, at least two of the last four packets carried a BAN verdict, and either at least 15 verdicts have been observed since the last zone crossing or, as an early-confirmation override, $p_{\mathrm{edge}}\geq0.95$ and $\beta/(\alpha+\beta)\geq0.70$.
+
+\paragraph{Route 2: guarded CUSUM.} At each zone crossing the CUSUM statistic is reset and starts after five warm-up beacons. It then updates as $S\leftarrow\max(0,S+q-\mu_0)$ with $\mu_0=0.2$ (the allowance $\nu$ above) and $q$ the physical-consistency score, and bans the vehicle when $S>H=0.8$, at least three observations have been made since the crossing, and $p_{\mathrm{edge}}\leq0.5$. When $p_{\mathrm{edge}}>0.5$ the CUSUM conviction is held and the decision is left to Route~1. CUSUM runs only after a handover, and a vehicle is banned if either route fires.
+
+\paragraph{Handover.} With trust-state continuity enabled, a zone crossing moves the Beta state toward its prior by the discount factor, $\alpha'=\alpha_0+\delta(\alpha-\alpha_0)$ and $\beta'=\beta_0+\delta(\beta-\beta_0)$, resets the observation count and the recent-verdict window, and starts the CUSUM. With continuity disabled the Beta state is reset to its prior, the observation count and the warning and ban streaks are zeroed, any ban is cleared, and the CUSUM is not activated.
+
+\paragraph{Relation to the idealized thresholds.} The symbols $\theta_B$, $\theta_W$, $\theta_V$ and $\theta_E$ of the idealized equations in this section are not separate parameters of the implementation, and no numerical values are assigned to them. The implemented quantities that play the corresponding roles are the Nash threshold $p^{*}$ and utilities (confirmation, in place of $\theta_B$), the warning suspicion level $0.15$ (in place of $\theta_W$), and the overlap-guard thresholds, a hard-evidence score of $0.95$ (in place of $\theta_V$) and a minimum edge confidence of $0.50$ (in place of $\theta_E$); the CUSUM edge-suspicion cap of $0.50$ is a separate parameter of the CUSUM route. These correspondences describe the intended roles and were not verified as exact equivalences.
+
+\paragraph{Consequence for the results.} Because Route~1 needs 15 observations after the last crossing while Route~2 needs three, CUSUM can convict earlier when the edge evidence is weak but gives no additional detections when the edge verdict already confirms a ban, which is consistent with the CUSUM ablation in Section~\ref{subsec:cusum_results}; this explanation was not isolated by a separate test.
+
+\subsection{Design Rationale}
+\label{subsec:design_rationale}
+
+The design of the proposed system is based on two key constraints: efficiency of the detection and preservation of safety. Evidence of physical consistency provides immediate cues to the existence of falsified mobility data; but handover instances and packet loss may result in disruption of such evidence. The problem of temporal integration of evidence is solved through Bayesian accumulation and guarded CUSUM. The cross-UAV trust handover reduces the possibility of malicious vehicle escaping from monitoring through movement from one UAV territory to another, whereas handover discounting of evidence prevents its overvalue during transfer.
+
+These mechanisms form a conservative but efficient trust management pipeline. The entire process is such that there is a clear dissociation between suspicion and punishment. In fact, suspicious information initially results in a WARN, while a BAN needs better proof. This is very important in systems that involve vehicles since wrongfully punishing valid vehicles can be dangerous.
+
+\section{Experimental Methodology}
+\label{sec:experimental_methodology}
+
+\subsection{Experimental Objectives}
+\label{subsec:experimental_objectives}
+
+The experimental evaluation evaluates the capability of the proposed framework of multi-UAV edge-cloud trust management to detect forged vehicular messages without causing high false demotions of authentic vehicles. The experimental evaluation answers four research questions. First, would preserving continuity of cross-UAV trust states increase the probability of detecting vehicular messages as they traverse different regions of UAV coverages. Second, would guarding temporal evidence collection and Bayesian conservative confirmation result in the demotion of malicious vehicles without increasing false positives. Third, how is the performance of the framework affected by different factors such as packet loss, varied beacon forging, attack heterogeneity, and increase in the number of vehicles. Fourth, how would the proposed framework perform compared to the baseline VeReMi approach that relies on physical consistency.
+
+The proposed framework addresses the broader trust-management problem in a mobile edge environment rather than acting as a standalone physical anomaly detector, so the evaluation reports detection rate alongside false-positive rate, clean-safety behavior, robustness, scalability, simulator wall-clock time, and component-level ablation behavior.
+
+\subsection{Simulation Environment}
+\label{subsec:simulation_environment}
+
+Experiments were performed using a vehicular network simulation system developed using ns-3.41. The simulated system involves vehicles that travel along a section of the road under surveillance from UAV-based edge nodes. Vehicles broadcast periodic mobility and status beacon messages that carry time stamp, location, velocity, heading angle, lane number, and brake status information. UAV-based edge nodes receive these messages and evaluate their correctness using local evidence, past history of trust, and state transfer made possible through cloud services or coordination.
+
+The system consists of four layers: (i) a layer of cars (legitimate and malicious), (ii) UAV edge layer, which takes care of trust evaluation locally, (iii) edge-cloud bridge coordinator layer for the state exchange across zones, and (iv) cloud layer where higher level trust coordination happens. In UAV edge nodes, trust decisions are made and are classified as \textit{safe}, \textit{warn}, and \textit{ban}.
+
+\subsection{Mobility, Handover, and Communication Model}
+\label{subsec:mobility_handover_model}
+
+In the case of the baseline scenario, there will be two UAV/edge zones, where both of them will collectively cover contiguous road segments. With the movement of the cars along the road segments, it is possible for the cars to move from the coverage zones of one UAV to the other, leading to a situation in which the evidence collected by the previous UAV could become redundant if the trust state is not transferred.
+
+The suggested solution helps to address this problem through cross-UAV trust state transfer. As a vehicle moves into a new UAV region, its trust information is passed to the next edge node through handover trust state discounting, which prevents unnecessary transmission of outdated information without losing the history of distrust. Packet loss is implemented using selective packet drop mechanism. Communication reliability degradation is an important factor for vehicular network operation, as packet loss may affect cooperative driving decisions ~\cite{karagiannis2011vehicular}. Consequently, the suggested setup allows one to investigate the joint impact of handover and partial observations.
+
+
+\subsection{Attack Model}
+\label{subsec:attack_model}
+
+Malicious vehicles falsify one or more fields in their transmitted beacons.
+The complete set of attack-variant experiments is summarized in
+Table~\ref{tab:attack_variants}. Six attack variants were considered
+to evaluate different evidence channels and adversarial behaviors, including
+direct falsification of mobility attributes as well as stealthier and
+adaptive behaviors.
+
+The percentage of malicious vehicles was varied from 20\% to 80\% to evaluate robustness under increasing attacker prevalence; the simulator also adds late-entry attackers equal to $\lceil 0.25\,n_{\mathrm{mal}}\rceil$. A malicious percentage of 80\% was selected as a stress-test condition representing a severe compromise scenario rather than a normal traffic distribution. Because the number of honest vehicles falls as the percentage rises, false demotions can be measured only at 20\% and 50\%.
+
+\begin{table}[!htbp]
+\centering
+\caption{Attack variants used in the experimental evaluation.}
+\label{tab:attack_variants}
+\footnotesize
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\linewidth}{c l X}
+\toprule
+\textbf{Attack ID} & \textbf{Attack type} & \textbf{Description} \\
+\midrule
+AT0 & Composite & Simultaneous falsification of multiple mobility-related fields. \\
+AT1 & Timestamp-only & Manipulation of temporal information while other fields remain comparatively consistent. \\
+AT2 & GPS-only & Falsification of reported position information. \\
+AT3 & Speed-only & Manipulation of reported vehicle speed. \\
+AT4 & Stealthy & Lower-visibility falsification intended to reduce immediate detectability. \\
+AT5 & Adaptive & Adaptive falsification designed to challenge multi-stage trust confirmation. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The attack model is intentionally diverse. Position and speed falsification test physical consistency, timestamp attacks test temporal consistency, and stealthy and adaptive attacks test whether the trust framework can detect malicious behavior that is distributed, delayed, or less directly observable.
+
+\subsection{Proposed Framework Configuration}
+\label{subsec:framework_configuration}
+
+The proposed framework uses physical consistency information, Bayesian trust accumulation, guarded CUSUM, Bayesian conservative confirmation, handover trust transfer, handover trust discounting, and overlap region BAN guard techniques, which are discussed in detail in Section \ref{sec:proposed_framework}. The consistency of each received beacon with earlier received beacons is checked. Any suspicion due to early information helps in generating warning and trust degradation, while a definite demotion requires more proof. Such a conservative strategy ensures that there will not be any wrong demotion due to noise or packet loss.
+
+The final patched configuration uses hard physical-evidence support, a tuned speed-consistency tolerance, guarded confirmation, and the overlap BAN guard. This configuration is used for the final attack-variant robustness experiments and safety validation.
+
+\subsection{Simulation Parameters}
+\label{subsec:simulation_parameters}
+
+Table~\ref{tab:parameters} summarizes the principal simulation parameters used
+in the primary evaluation. For scalability experiments, only the vehicle
+population was varied while the remaining parameters were held constant. The
+default configuration uses 10 vehicles, of which seven are attackers (the attacker-percentage parameter is 50\%, giving five initial attackers, and two late-entry attackers are added) and three are honest, two UAV edge nodes, and 1\% background packet loss unless a setting states otherwise (scalability and the CUSUM ablation use 0\%; the packet-loss sweep sets the stated rate). Additional experiments vary the attacker percentage, the packet-loss rate, and
+the number of vehicles.
+
+\begin{table}[!htbp]
+\caption{Default Primary Evaluation Parameters}
+\label{tab:parameters}
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{ll}
+\toprule
+Parameter & Value\\
+\midrule
+Default number of vehicles & 10\\
+Number of UAV edge nodes & 2\\
+Simulation duration & 36 s\\
+Attacker-percentage parameter & 50\% (5 initial + 2 late-entry = 7 of 10 vehicles)\\
+Background packet loss (default) & 1\%\\
+Packet loss range & 0--20\%\\
+Minimum observations since last crossing (Route 2 / Route 1) & 3 / 15\\
+BAN verdicts required in last 4 packets (Route 1) & 2\\
+Nash threshold $p^{*}=C_c/(R_b+C_c)$ (static) & 0.4\\
+Warning suspicion level & 0.15\\
+Nash payoffs $R_b, C_f, R_t, C_c$ & 1.5, 0.5, 1.0, 1.0\\
+CUSUM edge-suspicion cap for conviction & 0.50\\
+CUSUM allowance $\nu$ ($\mu_0$ in code) & 0.2\\
+CUSUM threshold ($H$) & 0.8\\
+Trust discount factor ($\delta$) & 0.3\\
+CUSUM minimum observations / warm-up beacons & 3 / 5\\
+Physical-evidence mode & hard-only, gate 0.12\\
+Speed / position tolerance, max gap, min violations & 6\,m/s / 15\,m, 3\,s, 2\\
+Overlap BAN guard (hard-evidence score / minimum edge confidence) & on (0.95 / 0.50)\\
+Beta prior $(\alpha_0,\beta_0)$ & (2, 1)\\
+Attack zone (x range) & 560--720 m\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The default configuration used for the primary evaluation consists of 10
+vehicles, including 7 malicious vehicles and 3 honest vehicles, monitored
+by two UAV edge nodes. This configuration is used for the main attack
+detection, handover ablation, CUSUM ablation, packet-loss, and
+attack-variant experiments.
+
+For the purpose of scalability testing, the baseline number of vehicles was taken as 10 and further tests were carried out with 20, 30, and 50 numbers of vehicles when all the other parameters of the system remained the same. Thus we have a complete set of scalability tests for N = {10, 20, 30, 50}.
+
+In the evaluation, the percentage of vehicles controlled by attackers is the varied attack parameter. The simulator sets the number of malicious vehicles to $\mathrm{round}(N\cdot r/100)$ and adds $\lceil 0.25\,n_{\mathrm{mal}}\rceil$ late-entry attackers that begin honest and defect later; at the default $r=50\%$ with $N=10$ this gives seven attackers and three honest vehicles. No per-beacon falsification probability is applied.
+
+\subsection{Baseline and Fair Comparison Protocol}
+\label{subsec:baseline_protocol}
+
+The framework in question is benchmarked against VeReMi-based physical consistency baselines owing to the fact that the current research is more concerned about mobility-based continuity of trust states than classification accuracy of messages. Though learning-based false message detector provides an additional classification ability, it fails to solve the problem of preserving trust states in the process of UAV handover. This benchmark tests whether the received beacons violate mobility-based consistency constraints such as timestamp, position, velocity, and heading behavior.
+
+One baseline is evaluated: a local segment-reset detector in which evidence is reset in each contiguous UAV reception segment. A centralized variant with global history would give an upper bound but was not evaluated. This baseline is closer to the suggested problem since it describes practically implemented UAV local detector with fragmented evidential content because of the handover.
+
+To ensure fairness, baseline thresholds are selected using clean-safety testing. An aggressive low threshold that produces false positives under clean honest conditions is excluded, so the final comparison uses the best clean-safe local segment-reset baseline. This prevents an unfair comparison in which a baseline achieves high detection only by falsely demoting honest vehicles.
+
+\subsection{Experimental Matrix}
+\label{subsec:experimental_matrix}
+
+The experimental campaign is organized into complementary experiment groups, each targeting a different property of the framework. Table~\ref{tab:experimental_matrix} summarizes the purpose of each group.
+
+\begin{table}[!htbp]
+\centering
+\caption{Experimental matrix and evaluation purpose.}
+\label{tab:experimental_matrix}
+\footnotesize
+\renewcommand{\arraystretch}{1.05}
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Experiment group} & \textbf{Purpose} \\
+\midrule
+Clean-safety evaluation & Verifies that honest vehicles are not falsely demoted under benign conditions. \\
+Handover ON/OFF ablation & Isolates the contribution of cross-UAV trust-state transfer. \\
+Guarded CUSUM ON/OFF ablation & Isolates the contribution of temporal anomaly accumulation. \\
+HTD sensitivity & Evaluates the effect of different handover trust-discount values. \\
+Attacker-percentage robustness & Tests detection as the percentage of malicious vehicles varies from 20\% to 80\%. \\
+Packet-loss robustness & Tests robustness under incomplete communication. \\
+Scalability evaluation & Studies detection and safety as the number of vehicles increases. Vehicle densities evaluated: $N=\{10,20,30,50\}$. \\
+Runtime & Reports simulator wall-clock time per run as the vehicle count grows. \\
+VeReMi-style baseline comparison & Compares the proposed framework with the local segment-reset physical-consistency baseline. \\
+Attack-variant robustness & Evaluates six attack types under multiple packet-loss settings. \\
+Overlap BAN guard ablation & Tests whether the overlap guard reduces false demotion without reducing detection. \\
+Weakened-evidence CUSUM ablation & Tests CUSUM when physical evidence is computed but not gating the trust update. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+All experiments use 15 seeds and a single frozen configuration (simulator binary, edge server and parameters are fixed and hashed before the runs). The runway sweep uses its own crossing-relative runner; its cold-start-with-CUSUM arm uses a second simulator binary that differs from the frozen one only by a default-off flag.
+
+\subsection{Experimental Repetition and Evaluation Scale}
+\label{subsec:experiment_scale}
+
+To ensure statistical reliability and reduce the influence of stochastic
+mobility, communication, and attack-generation variations, all primary
+experiments, including baseline comparison, handover and CUSUM
+ablations, packet-loss robustness, attack-variant evaluation, scalability,
+and overlap-region protection, were executed using 15 independent random
+seeds, each corresponding to a complete simulation run with independently
+generated vehicle behaviors, communication events, and attacker
+activities. All simulation outputs were automatically collected from
+execution logs, validated, and converted into locked CSV summaries, which
+serve as the single source of truth for every quantitative table and
+figure reported in this paper.
+
+\subsection{Evaluation Metrics}
+\label{subsec:evaluation_metrics}
+
+The primary detection metric is detection rate (DR), defined as
+
+\begin{equation}
+DR = \frac{TP}{TP+FN} \times 100,
+\label{eq:dr}
+\end{equation}
+
+where $TP$ is the number of malicious vehicles correctly demoted and $FN$ is the number of malicious vehicles not demoted.
+
+The primary safety metric is false-positive rate (FPR), defined as
+
+\begin{equation}
+FPR = \frac{FP}{FP+TN} \times 100,
+\label{eq:fpr}
+\end{equation}
+
+where $FP$ is the number of honest vehicles falsely demoted and $TN$ is the number of honest vehicles correctly preserved.
+
+A malicious vehicle is counted as detected when its final evaluation log
+reports \texttt{demoted=YES}. An honest vehicle with \texttt{demoted=YES} is
+counted as a false positive. In addition to DR and FPR, the evaluation reports
+pooled counts, Wilson and seed-bootstrap confidence intervals, fallback count, and simulator wall-clock time. False-positive behavior is
+treated as a first-class metric because false demotion of honest vehicles can
+degrade the safety and reliability of cooperative vehicular systems.
+
+\subsection{Statistical Analysis and Reproducibility}
+\label{subsec:statistical_analysis}
+
+In the case of the basic experiments, the results are pooled for 15 different random seeds. Results for pooled as well as individual seed statistics are provided. In the case of the pooled statistics, they are the total number of malicious vehicles and the false demotion of honest vehicles that have been detected.
+
+In order to make comparisons to the baseline, statistical paired tests and confidence intervals are used when applicable. In particular, detection discrepancies are analyzed on the per-seed basis, while detection disagreement of the proposed scheme against the local segment-reset baseline is done through exact paired tests. Thus, numerical improvement versus statistically justified improvement is distinguished.
+
+All results of experiments in the paper are generated using locked structured CSV files, which are accompanied by logs and checksums. Each table in the paper corresponds to the result file used for the final experiment. Such a locking ensures that there is no confusion between exploratory, diagnostic, and reported results.
+
+\subsection{Treatment of Ablations and Final-Code Consistency}
+\label{subsec:ablation_treatment}
+All tables in Section~\ref{sec:results} come from one frozen code base (simulator binary, edge server and default parameters, fixed and hashed before the runs) with the following settings: physical-consistency evidence in hard-only mode (gate 0.12, speed tolerance 6\,m/s, position tolerance 15\,m, maximum gap 3\,s, at least two violations), the overlap BAN guard on, guarded CUSUM with threshold 0.8, five warm-up beacons and three minimum observations, and handover trust discount 0.3. Experiment-specific differences are: background packet loss is 1\% for the $\delta$, attacker-percentage, clean-safety and runway runs and 0\% for scalability and the final-configuration CUSUM rows (the packet-loss and attack-variant tables state their own loss); the weakened-evidence CUSUM rows use shadow-mode evidence with gate 0; and the runway sweep uses its own runner (40\,s, constant speed, crossing-relative attack). Some table rows are the same simulation runs: the AT5 rows at 0\% and 20\% loss, the proposed packet-loss rows and the CUSUM-enabled final rows at 0\% and 20\% loss; the AT5 row at 10\% loss and the proposed 10\% packet-loss row; the overlap-guard-enabled row and the 20\%-loss run; and the 50\% attacker-percentage row and the $\delta=0.3$ run. All cells use seeds 1 to 15, so cells are not statistically independent samples. In all reported runs the numerical cloud contribution to the verdict and the weight learning are disabled (\texttt{DISABLE\_LLM\_DECISION=1}, \texttt{LEARNING\_RATE=0}); the cloud-to-edge feedback message that carries the remaining cloud fields (and the biases derived from them) was not received in the one run whose edge-server logs were retained, the last run of the experiments (0 such messages; the cloud received only calibration requests), and the edge-server logs of all other runs were overwritten, so their absence in the other runs was not verified. Ground truth for detection is the per-vehicle final demotion state reported by the simulator, deduplicated by vehicle identifier (the simulator prints each summary twice); the runway sweep scores the five attackers targeted by its crossing-relative attack window. Confidence intervals are Wilson 95\% intervals and 10,000-resample seed-cluster bootstrap intervals; paired comparisons use the same seeds in both arms and exact McNemar tests on per-attacker outcomes. One simulation run out of about five hundred terminated with a segmentation fault in the ns-3 NR library and was repeated.
+
+Ablations are interpretable only when the final configuration is not saturated. In the final hard-evidence setting, physical evidence alone reaches the detection ceiling of the scenario ($101/105$), so disabling CUSUM changes nothing there. The CUSUM contribution is therefore measured a second time with the physical evidence in shadow mode, where CUSUM matters. For the handover ablation, simulation logs confirm that vehicle mobility is unchanged when continuity is disabled: with continuity disabled, explicit cold-start transitions from zone Z1 to Z2 occur while vehicle movement is unchanged ($145$ such transitions per cold-start configuration, 15 seeds each). The cold-start branch also zeroes the warning and ban streaks, clears any ban state and does not activate CUSUM, so the main runway comparison is ``continuity (with CUSUM)'' against ``cold start (without CUSUM)''; a third arm that keeps CUSUM active after the cold-start reset (new binary with a default-off flag) gave detection identical to plain cold start in every run, so CUSUM does not explain the difference.
+
+\subsection{Evaluation Logic}
+\label{subsec:evaluation_logic}
+
+The evaluation follows a layered methodology: clean-safety verification, dedicated handover/CUSUM ablations, robustness under packet loss, attacker-percentage, attack-variant, and scalability conditions, baseline comparison, and finally the overlap-guard ablation. This tests the claim that the proposed framework is a mobility-aware multi-UAV trust-management system, not merely a physical anomaly detector, that accumulates, transfers, confirms, and enforces trust decisions under fragmented and lossy observations.
+
+\FloatBarrier
+\section{Experimental Results and Discussion}
+\label{sec:results}
+
+\subsection{Experimental Evaluation Overview}
+
+The proposed multi-UAV trust management framework was evaluated across multiple dimensions, including trust-state handover continuity, temporal evidence accumulation, adversarial robustness, communication degradation, scalability, and baseline comparison. All major evaluations used 15 independent random seeds to capture stochastic variations. The experiments covered controlled ablations that isolate individual framework components, robustness analysis under varying attack and communication conditions, scalability analysis with increasing vehicle density, and comparison against the VeReMi baseline, assessing the framework under realistic mobility, attack, and communication challenges rather than only ideal operating conditions.
+
+%==========================================================
+\subsection{Clean Safety Validation}
+\label{subsec:safety_results}
+
+The clean-safety evaluation used an all-honest network configuration (ten honest vehicles, 15 independent seeds, $N_h^{\mathrm{clean}}=150$ decisions) to verify that legitimate vehicles are not incorrectly demoted. Attack scenarios, by contrast, use the default seven attackers among ten vehicles, leaving $N_h^{\mathrm{cfg}}=45$ honest decisions per configuration (3 honest vehicles $\times$ 15 seeds); pooling the three packet-loss robustness configurations (0\%, 10\%, 20\%) gives $N_h^{\mathrm{pool}}=135$. $N_h^{\mathrm{cfg}}$ is used for configuration-specific false-positive calculations and $N_h^{\mathrm{pool}}$ for pooled multi-configuration analysis.
+
+The proposed framework produced zero observed false positives in the clean-safety evaluation ($0/150$, 1\% background packet loss; Wilson 95\% upper bound $2.5\%$), with no trust-state fallback events in any run, demonstrating that the evidence-accumulation and enforcement mechanisms do not introduce unnecessary penalties during normal operation. With zero observed false positives across the pooled sample, the approximate 95\% upper confidence bound is estimated using the rule-of-three approximation:
+
+\begin{equation}
+FPR_{\mathrm{upper}}
+\approx
+\frac{3}{N_h^{\mathrm{pool}}}
+=
+\frac{3}{135}
+\approx 2.22\%.
+\label{eq:fpr_upper_rule_three}
+\end{equation}
+
+Although no false positives were observed in the evaluated samples, the
+approximate 95\% upper confidence bound for the false-positive rate is 2.22\%
+for the pooled sample $N_h^{\mathrm{pool}}=135$. For an individual
+configuration with $N_h^{\mathrm{cfg}}=45$, the corresponding rule-of-three
+upper bound is approximately 6.67\% (the Wilson bound used elsewhere in this paper is 7.9\%). The pooled sample reuses seeds 1 to 15 across configurations and is not an independent sample, so the pooled bound is indicative only.
+
+Aggressive anomaly detectors often achieve high detection rates by sacrificing legitimate vehicle availability. The proposed approach avoids this trade-off by requiring accumulated evidence before trust degradation and enforcement actions.
+
+%==========================================================
+\subsection{Impact of Trust-State Handover Continuity}
+\label{subsec:handover_results}
+
+The effectiveness of trust-state continuity during UAV handover was
+evaluated by comparing the proposed handover-enabled configuration with a
+cold-start configuration where the receiving UAV initializes trust
+estimation without inherited evidence. The original evaluation used a
+fixed global attack window ($\mathrm{AttackStartX}{=}560$--$640\,\mathrm{m}$)
+whose alignment with individual vehicles' handover-boundary crossings was
+not controlled, so it reported a single pooled contrast rather than
+characterizing the ablation as a function of observation time. This
+evaluation is replaced with a crossing-relative construction in which
+each malicious vehicle's attack window is anchored to its own predicted
+zone-boundary crossing instant
+($\mathrm{AttackCrossingOffsetSec}{=}{-}1.5\,\mathrm{s}$), which is
+designed to place non-trivial, unconfirmed evidence at the crossing instant,
+and sweeping the half-length $\tau$ of the attack window. The window is
+$[t_c-1.5\,\mathrm{s},\,t_c-1.5\,\mathrm{s}+2\tau]$ around the predicted
+crossing time $t_c$, so falsified beacons continue for $2\tau-1.5\,\mathrm{s}$
+after the crossing ($0.5$ to $1.5\,\mathrm{s}$ for $\tau=1.0$ to $1.5$); we call
+$\tau$ the runway. The verdict is the final demotion state at
+$t=40\,\mathrm{s}$, and these runs use a 40\,s simulation and constant vehicle speed. The evaluation
+was performed using 15 independent simulation seeds per $\tau$ while
+maintaining identical mobility and attack conditions ($n{=}75$
+targeted attackers per cell: 15 seeds $\times$ 5 targeted attackers). The two
+late-entry attackers per seed are not targeted by this attack window, are not
+scored here, and were never demoted in either arm.
+
+The detailed numerical results are reported in Table~\ref{tab:handover},
+while Fig.~\ref{fig:handover_continuity} plots detection rate against
+runway $\tau$ for both configurations. The cold-start configuration detects
+none of the 75 targeted attackers at $\tau{=}1.0$, $1.1$ and
+$1.2\,\mathrm{s}$ ($0.0\%$, Wilson 95\% upper bound $4.9\%$), then rises to
+$24.0\%$ at $1.3\,\mathrm{s}$, $48.0\%$ at $1.4\,\mathrm{s}$ and $97.3\%$ at
+$1.5\,\mathrm{s}$. The continuity-enabled configuration detects $48.0\%$
+(36/75, Wilson 95\% $37.1$--$59.1\%$) at $\tau{=}1.0$--$1.2\,\mathrm{s}$,
+$61.3\%$ at $1.3\,\mathrm{s}$, $72.0\%$ at $1.4\,\mathrm{s}$ and $97.3\%$ at
+$1.5\,\mathrm{s}$. The paired per-seed gain of continuity is $+48.0$ points
+at $\tau{=}1.0$--$1.2$ (seed-bootstrap 95\% intervals $41.3$--$54.7$, $41.3$--$54.7$ and $41.3$--$56.0$ at $\tau=1.0$, $1.1$ and $1.2$; continuity better in all
+15 seeds), $+37.3$ at $1.3$, $+24.0$ at $1.4$ (better in 13 seeds, tied in
+2), and $0.0$ at $1.5\,\mathrm{s}$, where all 15 seeds tie and the two
+configurations are indistinguishable. Continuity therefore does not make
+detection independent of runway; it moves detection earlier, and the
+advantage vanishes once $1.5\,\mathrm{s}$ of post-crossing evidence is
+available. The identical values at $\tau{=}1.0$, $1.1$ and $1.2\,\mathrm{s}$
+are a discretisation of the stress scenario, not a detector property: the
+attack emits the same number of falsified beacons at these three runways
+($5.0$ per run, against $6.2$, $7.5$ and $10.0$ per run at $1.3$, $1.4$ and
+$1.5\,\mathrm{s}$), so the detector receives identical input.
+
+Because the original cold-start branch also deactivates CUSUM, a third arm was run in which the cold-start reset is applied but CUSUM is kept active (build flag \texttt{ColdStartKeepCusum}, new simulator binary \texttt{unified\_v91\_cusumcold}, otherwise the same source, parameters and seeds; with the flag off its decisions match the frozen binary). CUSUM was active in this arm (it was activated at all 145 cold-start crossings and accumulated evidence), yet it detected the same attackers as plain cold start in every one of the 90 runs: detection rates are identical at every runway, the paired difference is $0.0$ points with all 15 seeds tied at every $\tau$, and no CUSUM-triggered ban appears in the logs. The continuity advantage over this arm is therefore the same as over plain cold start ($+48.0$, $+48.0$, $+48.0$, $+37.3$, $+24.0$ and $0.0$ points at $\tau=1.0$ to $1.5$; seed-bootstrap 95\% intervals $41.3$--$56.0$, $41.3$--$54.7$, $41.3$--$56.0$, $30.7$--$44.0$, $17.3$--$32.0$ and $0.0$--$0.0$), so in this scenario the gain is attributable to the inherited trust parameters and warning streaks and not to CUSUM being active.
+
+\begin{table}[!htbp]
+\caption{Detection Rate vs.\ Post-Crossing Observation Runway $\tau$:
+Trust-State Continuity On vs.\ Cold Start without and with CUSUM ($n=75$ targeted attackers per cell, 15 seeds; Gap is Continuity On minus either cold-start arm, which are identical)}
+\label{tab:handover}
+\centering
+\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Runway} & \shortstack{\textbf{Continuity On}\\\textbf{DR (\%)}} & \shortstack{\textbf{Cold start}\\\textbf{DR (\%)}} & \shortstack{\textbf{Cold start}\\\textbf{+ CUSUM}\\\textbf{DR (\%)}} & \textbf{Gap} \\
+\midrule
+1.0 & 48.0 & 0.0 & 0.0 & 48.0 \\
+1.1 & 48.0 & 0.0 & 0.0 & 48.0 \\
+1.2 & 48.0 & 0.0 & 0.0 & 48.0 \\
+1.3 & 61.3 & 24.0 & 24.0 & 37.3 \\
+1.4 & 72.0 & 48.0 & 48.0 & 24.0 \\
+1.5 & 97.3 & 97.3 & 97.3 & 0.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.55\linewidth]{figures/handover_continuity.pdf}
+\caption{Detection rate as a function of post-crossing observation runway
+$\tau$, trust-state continuity on vs.\ cold start (15 seeds, $n=75$ per point; cold start with CUSUM kept active coincides with plain cold start). Continuity
+brings detection forward for $\tau \leq 1.4\,\mathrm{s}$; the two
+configurations coincide at $\tau = 1.5\,\mathrm{s}$.}
+\label{fig:handover_continuity}
+\end{figure}
+
+Across all six $\tau$ values, both configurations maintain a $0.00\%$
+false-positive rate (0/45 honest vehicles falsely demoted per cell, 15
+seeds), consistent with the zero-FPR behavior reported throughout the
+evaluation; this column is omitted from Table~\ref{tab:handover} since
+it does not vary across $\tau$ or configuration.
+
+\paragraph{This is not a universal detection-rate claim.} The
+continuity mechanism gives a bounded advantage in the interval immediately
+following a zone-boundary handover and does not confer an unconditional
+detection advantage: at $\tau{=}1.5\,\mathrm{s}$ the two configurations are
+identical. The simulator log shows the mechanism that produces the
+difference. When trust state is carried over, the receiving UAV inherits
+pending ban evidence: $35$ of the $37$ logged continuity-enabled crossings
+of targeted attackers carried a ban streak of at least one at the
+crossing instant. When the cold-start reset is applied, the same
+accumulated state is discarded at the zone boundary
+(trust parameters and observation count reset to their initial values; $145$ cold-start
+cars were logged in each of the six cold-start configurations, 15 seeds each), so the detector
+must re-accumulate fresh post-reset evidence before it can convict. This
+pending-evidence indicator is identical at every $\tau$ because it is fixed
+before the crossing; the dependence of detection on $\tau$ comes from how
+quickly the confirmation gate convicts once post-crossing evidence arrives.
+The logs contain $37$ continuity-enabled and $73$ cold-start crossing records
+for targeted attackers; these counts differ and are reported as counts only,
+not as a comparison of rates.
+
+In the complete robustness evaluation using the final configuration, all experiments maintained zero fallback events and, with the overlap guard enabled, zero observed false demotions (45 honest decisions per configuration); this bounds the false-positive rate but does not guarantee it.
+
+
+The sensitivity analysis in Table~\ref{tab:htd} evaluates how the handover
+trust-discount factor $\delta$ affects evidence retention and safety. Under
+the final hard-evidence configuration, detection rate is insensitive to
+$\delta$ in the tested range: all five values $\delta\in\{0.1,0.3,0.5,0.7,1.0\}$ achieve
+$101/105$ ($96.19\%$) detection with $0/45$ false demotions. The sensitivity analysis therefore cannot separate the
+tested values. The selected value, $\delta=0.3$, was retained as a mid-range setting, not for a detection-rate advantage.
+
+\begin{table}[!htbp]
+\caption{Sensitivity analysis of handover trust discount factor $\delta$.
+FPR values are computed using $N_h^{\mathrm{cfg}}=45$ honest vehicle decisions
+per configuration (3 honest vehicles $\times$ 15 simulation seeds).}
+\label{tab:htd}
+\centering
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{ccc}
+\toprule
+\textbf{$\delta$} & \textbf{Detection Rate (\%)} & \textbf{FPR (\%)} \\
+\midrule
+0.1 & 96.19 & 0.00 \\
+0.3 & 96.19 & 0.00 \\
+0.5 & 96.19 & 0.00 \\
+0.7 & 96.19 & 0.00 \\
+1.0 & 96.19 & 0.00 \\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\begin{tabular}{@{}p{\linewidth}@{}}
+\footnotesize
+$N_h^{\mathrm{cfg}}=45$ honest vehicle decisions are evaluated for each
+discount-factor configuration. No false demotion was observed at any
+$\delta$ (0/45 each; 95\% upper bound 7.9\%).
+\end{tabular}
+\end{table}
+
+%==========================================================
+\subsection{Guarded CUSUM Contribution}
+\label{subsec:cusum_results}
+
+The contribution of guarded CUSUM is evaluated by an ablation that disables
+temporal evidence accumulation while keeping all other trust components
+unchanged, under two evidence settings. In the final configuration, where the
+physical-consistency evidence is gated into the trust update, enabling or
+disabling CUSUM gives identical results at both $0\%$ and $20\%$ packet loss
+(Table~\ref{tab:cusum_ablation}; $101/105$ in both arms, identical in all 15
+seeds, paired difference $0.0$ points). In this setting the physical evidence
+alone is sufficient to reach the detection ceiling, so CUSUM contributes no
+additional detections. To test whether CUSUM is useful when that evidence is
+weak, the physical-consistency evidence was run in shadow mode (computed and
+logged but not gating the trust update; $0\%$ loss). Under this weakened
+evidence, enabling CUSUM raises detection from $77/105$ ($73.33\%$) to
+$91/105$ ($86.67\%$), a paired gain of $+13.3$ points (seed-bootstrap 95\%
+interval $9.5$--$17.1$; CUSUM better in 12 seeds, tied in 3, worse in none),
+with no false positives in either arm ($0/45$). Guarded CUSUM is therefore best
+described as a backup accumulator that matters when per-beacon evidence is
+weak, and not as a component that raises detection when strong physical
+evidence is present.
+
+\begin{table}[!htbp]
+\caption{Effect of guarded CUSUM temporal verification on detection
+performance (15 seeds; 7 attackers and 3 honest vehicles per seed).}
+\label{tab:cusum_ablation}
+\centering
+\footnotesize
+\begin{tabular}{llccc}
+\toprule
+\textbf{Evidence setting} & \textbf{Configuration} & \textbf{Detected/Total} & \textbf{DR (\%)} & \textbf{FPR (\%)} \\
+\midrule
+Final (physical evidence gated), 0\% loss  & CUSUM enabled  & 101/105 & 96.19 & 0.00 \\
+Final (physical evidence gated), 0\% loss  & CUSUM disabled & 101/105 & 96.19 & 0.00 \\
+Final (physical evidence gated), 20\% loss & CUSUM enabled  & 101/105 & 96.19 & 0.00 \\
+Final (physical evidence gated), 20\% loss & CUSUM disabled & 101/105 & 96.19 & 0.00 \\
+Weakened (shadow mode), 0\% loss           & CUSUM enabled  & 91/105  & 86.67 & 0.00 \\
+Weakened (shadow mode), 0\% loss           & CUSUM disabled & 77/105  & 73.33 & 0.00 \\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\begin{tabular}{@{}p{\linewidth}@{}}
+\footnotesize FPR: 0 false demotions over 45 honest decisions per row (95\% upper bound 7.9\%).
+\end{tabular}
+\end{table}
+
+%==========================================================
+\subsection{Attack Variant Robustness}
+\label{subsec:attack_results}
+
+The robustness of the proposed framework was evaluated against six different
+attack behaviors, including composite attacks, timestamp manipulation, GPS
+manipulation, speed falsification, stealthy attacks, and adaptive attacks.
+Each attack type was evaluated under different packet-loss conditions (0\%,
+10\%, and 20\%) using 15 independent simulation seeds, yielding
+$N_h^{\mathrm{att}}=135$ honest vehicle decisions analyzed across the three
+packet-loss conditions.
+
+The proposed framework produces zero observed false positives for each attack-variant configuration (45 honest decisions per configuration: 3 honest vehicles $\times$ 15 seeds; 95\% upper bound $7.9\%$), meaning zero observed false demotions within each configuration rather than a universal zero-probability guarantee.
+
+Detection performance ranged from 50.48\% to 96.19\% depending on attack type and communication condition. Timestamp-only falsification under 20\% packet loss produced the lowest detection rate (53/105, Wilson 95\% interval $41.1$--$59.9\%$), since missing temporal observations reduce the evidence available for confirmation; speed-only falsification under the same loss condition achieved 80.95\% (85/105). Neither case produced a false demotion of a legitimate vehicle. For composite, GPS-only, stealthy, and adaptive
+attacks, detection rate is identical at $96.19\%$ ($101/105$) at every loss level.
+This value is a ceiling in this scenario: the same four attacker instances
+(one vehicle each in seeds 4, 8, 11 and 15) are missed at every loss level, and
+the four attack types cannot be distinguished by this metric. In the logs these four attackers emitted 14--22 beacons in the attack window,
+comparable to detected attackers (about 21), but only 7--15 beacons were routed
+to the edge server, whereas every detected attacker had 49--55 routed beacons.
+The misses are therefore cases of very limited exposure at the edge (two of the
+four are late-entry attackers) and not of different attacker behavior; the
+reception or routing mechanism behind this was not isolated. Timestamp-only and
+speed-only falsification are loss-sensitive. A likely reason is that they rely
+more heavily on timing continuity across successive beacons, which packet loss
+directly degrades; this explanation was not isolated by a dedicated test. The
+variation across attack types therefore shows that detection depends on the
+kind of evidence the attacker disturbs, and not that the framework is
+insensitive to the attack signature.
+
+Table~\ref{tab:attack_variant} reports the detection rate for each attack and
+packet-loss condition. The timestamp-only results show the greatest
+sensitivity to increasing packet loss (15 seeds, 105 attacker decisions per cell).
+
+\begin{table}[!htbp]
+\caption{Attack-Variant Robustness Under Different Packet-Loss Conditions}
+\label{tab:attack_variant}
+\centering
+\renewcommand{\arraystretch}{1.15}
+\footnotesize
+\begin{tabular}{lccc}
+\toprule
+\textbf{Attack Type} & \textbf{0\% Loss} & \textbf{10\% Loss} & \textbf{20\% Loss} \\
+\midrule
+Composite (AT0)      & 96.19 & 96.19 & 96.19 \\
+Timestamp-only (AT1) & 93.33 & 78.10 & 50.48 \\
+GPS-only (AT2)       & 96.19 & 96.19 & 96.19 \\
+Speed-only (AT3)     & 87.62 & 86.67 & 80.95 \\
+Stealthy (AT4)       & 96.19 & 96.19 & 96.19 \\
+Adaptive (AT5)       & 96.19 & 96.19 & 96.19 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Robustness Against Attacker Prevalence}
+\label{subsec:attack_rate}
+
+The robustness of the proposed trust framework was evaluated by varying the
+percentage of malicious vehicles from 20\% to 80\% of the ten vehicles, with
+15 independent random seeds per setting. In the simulator this parameter sets
+the number of malicious vehicles, $\mathrm{round}(N\cdot r/100)$, and adds
+$\lceil 0.25\cdot n_{\mathrm{mal}}\rceil$ late-entry attackers; it is not a
+per-beacon falsification probability. The number of honest vehicles therefore
+falls as the percentage rises. The detailed numerical results are reported in
+Table~\ref{tab:attack_rate}.
+
+\begin{table}[!htbp]
+\caption{Detection under different malicious-vehicle percentages (10 vehicles, 15 seeds, 1\% background packet loss)}
+\label{tab:attack_rate}
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{ccccc}
+\toprule
+\textbf{Malicious (\%)} & \textbf{Attackers/seed} & \textbf{Detected} & \textbf{DR (\%) [Wilson 95\%]} & \textbf{False demotions} \\
+\midrule
+20\% & 3  & 43/45   & 95.56 [85.2, 98.8] & 0/105 \\
+50\% & 7  & 101/105 & 96.19 [90.6, 98.5] & 0/45 \\
+70\% & 9  & 130/135 & 96.30 [91.6, 98.4] & 0/15 \\
+80\% & 10 & 145/150 & 96.67 [92.4, 98.6] & 0/0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+As shown in Table~\ref{tab:attack_rate}, detection stays between 95.56\% and
+96.67\% across all evaluated attacker percentages, and the Wilson intervals overlap
+completely, so no trend can be claimed. As the percentage rises the
+scenario contains fewer honest vehicles (0/15 at 70\% and 0/0 at 80\%), so the
+false-positive rate is not measurable in those two settings (the 95\% upper
+bound at 0/15 is $20.4\%$); the safety result is established at 20\% and 50\%
+only.
+
+\subsection{Robustness Against Packet Loss and Comparison with VeReMi Baseline}
+\label{subsec:packet_loss}
+
+Wireless communication loss can fragment vehicle observations and reduce
+the availability of behavioral evidence. The proposed framework was
+therefore evaluated under packet-loss rates of 0\%, 5\%, 10\%, and 20\%,
+and compared against a VeReMi-based local segment-reset baseline under
+identical attack and network settings to ensure a fair evaluation. The
+numerical results are summarized in Table~\ref{tab:baseline_packetloss},
+while Fig.~\ref{fig:packet_loss_scalability}(a) illustrates the trend.
+
+As shown in Fig.~\ref{fig:packet_loss_scalability}(a), the proposed framework detects $101/105$ attackers ($96.19\%$) at every packet-loss level from 0\% to 20\%, with no false demotions, whereas the clean-safe VeReMi segment-reset baseline degrades from $96.19\%$ at 0\% loss to $93.33\%$, $88.57\%$ and $82.86\%$ at 5\%, 10\% and 20\% loss. At 20\% loss the gain is $13.33$ points ($101/105$ versus $87/105$); the baseline also falsely demotes $3/45$ honest vehicles at that level (Wilson 95\% interval $2.3$--$17.9\%$). The baseline resets its evidence at every contiguous segment received from a UAV, so packet loss, which splits segments, removes evidence it cannot recover, while the proposed framework carries trust state across the gaps. The proposed curve is flat because the same four attacker instances are missed at every loss level, so it shows insensitivity to loss in this range, not a graceful degradation. The baseline is the best clean-safe setting of $K\in\{1,2,3\}$ (here $K=2$, window $W=5$).
+
+\begin{table}[!htbp]
+\caption{Comparison With Local Segment-Reset VeReMi-Style Baseline}
+\label{tab:baseline_packetloss}
+\centering
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{2.5pt}
+\scriptsize
+\begin{tabular}{cccccc}
+\toprule
+\textbf{Packet Loss} &
+\multicolumn{2}{c}{\textbf{Proposed}} &
+\multicolumn{2}{c}{\textbf{Baseline}} &
+\textbf{McNemar} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+& \textbf{DR (\%)} & \textbf{FPR (\%)} & \textbf{DR (\%)} & \textbf{FPR (\%)} & \textbf{exact $p$} \\
+\midrule
+0\%  & 96.19 & 0.00 & 96.19 & 0.00 & 1.00 \\
+5\%  & 96.19 & 0.00 & 93.33 & 0.00 & 0.25 \\
+10\% & 96.19 & 0.00 & 88.57 & 0.00 & 0.0078 \\
+20\% & 96.19 & 0.00 & 82.86 & 6.67 & 0.00012 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Applying a Bonferroni correction across the four packet-loss levels ($\alpha = 0.05/4 = 0.0125$), the 10\% (exact McNemar $p = 0.0078$, 8 attackers detected only by the proposed framework and none only by the baseline) and 20\% ($p = 0.00012$, 14 versus 0) results remain statistically significant; the 5\% gain (3 versus 0 discordant attackers, $p = 0.25$) does not, and the two methods are identical at 0\%. At 20\% loss the proposed framework is better in 11 of 15 seeds, tied in 4 and worse in none (sign test $p = 0.00098$). The tests use per-attacker paired outcomes pooled over seeds.
+
+\subsection{Scalability Evaluation}
+\label{subsec:scalability}
+
+The evaluation increased vehicle density from 10 to 50 over 15 independent seeds at 0\% packet loss and a fixed 36-second simulation, so that each vehicle receives fewer effective observations as the road fills; the number of attackers scales with the vehicle count (50\% malicious plus late entrants). As shown in Table~\ref{tab:scalability} and Fig.~\ref{fig:packet_loss_scalability}(b), detection rate falls from 96.19\% at 10 vehicles to 51.88\% at 50 (249/480, Wilson 95\% interval $47.4$--$56.3\%$), while the wall-clock simulation time per run rises from about 72~s to 953~s on one idle workstation with one run at a time. The runtime measures the simulator, including all vehicles and the edge process, and is not an overhead measurement of the trust method alone. No false demotions were observed at any density (0/45, 0/105, 0/165 and 0/270 honest decisions), so the trade-off is one of sensitivity versus evidence availability rather than a breakdown in safety; at 50 vehicles, however, the framework detects only about half of the attackers.
+
+\begin{table}[!htbp]
+\caption{Scalability and Computational Performance}
+\label{tab:scalability}
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{cccc}
+\toprule
+\textbf{Vehicles} & \textbf{DR (\%)} & \textbf{FPR (\%)} & \textbf{Wall-clock per run, s (range)} \\
+\midrule
+10 & 96.19 & 0.00 & 72 \\
+20 & 83.08 & 0.00 & 174 (168--182) \\
+30 & 72.28 & 0.00 & 351 (331--403) \\
+50 & 51.88 & 0.00 & 953 (872--1133) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\begin{minipage}{0.48\linewidth}
+\centering
+\includegraphics[width=\linewidth]{figures/packet_loss_baseline.pdf}
+\centerline{(a)}
+\end{minipage}%
+\hfill
+\begin{minipage}{0.48\linewidth}
+\centering
+\includegraphics[width=\linewidth]{figures/scalability_runtime.pdf}
+\centerline{(b)}
+\end{minipage}
+\caption{(a) Comparison of the proposed framework with the VeReMi baseline
+under increasing packet-loss conditions, showing the detection rate of the
+proposed framework and of the baseline at each loss level. (b) Scalability analysis under
+increasing vehicle density, showing detection performance and execution
+time evaluated for different network sizes using multiple simulation
+seeds.}
+\label{fig:packet_loss_scalability}
+\end{figure}
+
+%==========================================================
+\subsection{Overlap Guard Evaluation}
+\label{subsec:overlap_guard}
+
+The overlap BAN guard was evaluated to determine its effect on safety
+preservation during trust enforcement. The guard prevents premature BAN
+decisions when multiple overlapping observations are required for reliable
+confirmation.
+
+The ablation experiment (adaptive attack, 20\% packet loss, 15 seeds) shows that enabling the overlap guard preserves the
+same detection capability. The disabled-guard configuration produced one false
+demotion (seed 13) and the enabled configuration produced none, as reported
+in Table~\ref{tab:overlap_guard}. For this configuration-level evaluation,
+the safety statistics are computed over
+$N_h^{\mathrm{cfg}}=45$ honest vehicle decisions. A single event separates the two
+arms (95\% upper bounds $11.6\%$ and $7.9\%$), so this result is suggestive and
+does not establish a statistically significant safety effect.
+
+\begin{table}[!htbp]
+\caption{Effect of overlap BAN guard.
+The FPR values are computed using $N_h^{\mathrm{cfg}}=45$ honest vehicle
+decisions per configuration (3 honest vehicles $\times$ 15 simulation seeds).}
+\label{tab:overlap_guard}
+\centering
+\renewcommand{\arraystretch}{1.15}
+\footnotesize
+\begin{tabular}{lccc}
+\toprule
+\textbf{Configuration} & \textbf{DR (\%)} & \textbf{FPR (\%)} & \textbf{False Demotions} \\
+\midrule
+Guard Disabled & 96.19 & 2.22 & 1/45 \\
+Guard Enabled  & 96.19 & 0.00 & 0/45 \\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\begin{tabular}{@{}p{\linewidth}@{}}
+\footnotesize
+Each overlap-guard configuration contains
+$N_h^{\mathrm{cfg}}=45$ honest vehicle decisions.
+The disabled guard produces one false demotion,
+whereas the enabled guard produces zero observed false demotions.
+\end{tabular}
+\end{table}
+
+%==========================================================
+\subsection{Overall Discussion}
+\label{subsec:overall_discussion}
+
+These results show that, in this simulated scenario, physical-consistency evidence combined with a trust state that persists across observation gaps and zone boundaries detects most falsified-beacon attackers without demoting honest vehicles. The component results are uneven. Trust-state continuity brings detection forward when little post-crossing evidence is available ($\tau\leq1.4\,\mathrm{s}$, paired gain $+24$ to $+48$ points) and shows no difference at $\tau=1.5\,\mathrm{s}$, the largest runway tested. Guarded CUSUM adds nothing when the physical evidence is strong and adds $+13.3$ points when that evidence is weakened, so it acts as a backup accumulator. The overlap BAN guard coincided with one fewer false demotion in a single seed, which is not statistically conclusive. Against a clean-safe VeReMi segment-reset baseline, the proposed framework holds $96.19\%$ detection from 0\% to 20\% packet loss while the baseline falls to $82.86\%$ (a gain of $13.33$ points at 20\% loss, exact McNemar $p=0.00012$). Detection depends on the attack type: timestamp-only falsification falls to $50.48\%$ at 20\% loss, and detection falls with vehicle density to $51.88\%$ at 50 vehicles. All results come from one frozen configuration with 15 seeds per cell, and every number traces to the CSV summaries and raw ns-3 logs in the accompanying artifact.
+
+\section{Limitations and Future Work}
+\label{sec:limitations_future_work}
+
+\textit{Limitations:} In this current research, simulation based validation approach is used. The impact of factors such as environmental uncertainty, UAV position error, hardware limitations, and extensive communication disturbance requires further analysis through implementation in a field environment. The cloud layer's numerical verdict contribution and weight learning are disabled in the reported evaluation and decisions are taken at the UAV edge; the cloud-to-edge feedback message carrying the remaining cloud fields was absent in the one run with retained edge logs, and its absence in the other runs was not verified because those logs were overwritten. The simulated scenario is small (ten vehicles, three of them honest at the default setting, one road layout, two UAV zones), so a zero false-positive count over $45$ honest decisions only bounds the false-positive rate below $7.9\%$ (95\% upper bound). Four attacker instances (one vehicle each in seeds 4, 8, 11 and 15, two of them late-entry attackers) are missed at every loss level, which sets a detection ceiling of $101/105$ in this scenario. These four vehicles emitted as many attack-window beacons as detected attackers (14--22) but had only 7--15 beacons routed to the edge server against 49--55 for every detected attacker, so the misses reflect limited exposure at the edge; the reception or routing mechanism behind this was not isolated. The ns-3 NR library crashed once in about five hundred runs (a segmentation fault); the run was repeated and completed normally.
+
+The detection rate deteriorates with an increase in the vehicle density, decreasing from 96.19\% for 10 vehicles to 51.88\% for 50 vehicles, while no false demotions were observed. The simulator wall-clock time per run grows faster than linearly, from about 72 seconds to 953 seconds.
+
+The timestamp-based falsification model is much less resistant to packet loss when compared to either position-based or speed-based falsification. For instance, while the detection rate for this model at 0\% loss is 93.33\%, it drops to 50.48\% at 20\% loss. However, it still retains a perfect zero false positive ratio throughout the range of tested values. It shows that there is a need for developing much stronger evidence models, like clock-drift or multi-observer temporal correlation analysis. A high intermittency rate on behalf of attackers through an intermittent switching between legitimate and false transmissions would further hinder the success of sequential evidence.
+
+The scope of evaluation consists of three limitations, each reflecting a natural extension. Firstly, the main evaluation uses a two-UAV handover setting to focus on the problem of trust-state transfer, while multi-UAV settings with non-uniform/overlapping coverage and dynamic relocation will be considered in future work related to the multi-hop and cooperative placement extension. Secondly, the threat model considers that the UAV edge nodes, the coordinator, and the trust-management module are trusted. Such an approach is reasonable to consider the problem of message-level falsification, yet the stronger adversaries such as collusion of the vehicles, trust-management module compromise, Sybil attack, or threshold learning are not covered by it. Finally, validation is done through simulation (ns-3), which is not as convincing as a real deployment test.
+
+Learning-based misbehaving detection algorithms aim to maximize the classification accuracy at the message level, which is an entirely different goal from the current focus on continuity of trust state during the UAV handover process, and hence any comparison with machine learning classifiers would be beyond the scope of the current research effort.
+
+These limitations bound the claims of this work. They identify the next research steps required to move from a controlled mobility-aware trust-management framework toward a scalable and deployment-ready UAV-assisted vehicular security system.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+In this study, a mobility-aware and multi-UAV based edge-cloud trust management framework is presented with the objective of ensuring the dependability of vehicular communication in an environment affected by false beacon attacks. The framework employs multi-source evidence fusion, Bayesian-based trust evolution, guarded suspicious time behavior, cautious confirmation of trust state, and UAV trust state consistency across vehicles.
+
+The evaluation produced a detection rate of 96.19\% ($101/105$ attackers over 15 seeds) with no false demotions in 45 honest decisions per configuration (95\% upper bound 7.9\%); one configuration without the overlap guard produced one false demotion. Trust-state continuity brings detection forward when under $1.5$ seconds of post-crossing evidence is available (paired gain $+24$ to $+48$ points) and shows no difference at $1.5$ seconds, the largest runway tested. Guarded CUSUM adds no detections when physical evidence is strong and $+13.3$ points when that evidence is weakened. Under packet loss up to 20\%, detection stays at 96.19\% while a clean-safe VeReMi segment-reset baseline falls to 82.86\%, a margin of 13.33 points at 20\% loss. Detection is lower for timestamp-only attacks under loss (50.48\% at 20\% loss) and for denser traffic (51.88\% at 50 vehicles).
+
+Despite these results, the current evaluation is limited to simulation experiments with predefined mobility and attack models. Future work will focus on real-world UAV--vehicle deployment validation, adaptive trust parameter optimization, larger-scale heterogeneous UAV networks, and learning-assisted mechanisms for improving scalability while preserving interpretability and safety-preserving behavior. Overall, the results demonstrate that mobility-aware trust-state continuity combined with temporal evidence verification provides a promising approach for enhancing the dependability of distributed UAV-assisted vehicular networks against falsified information attacks.
+
+
+
+
+
+% if have a single appendix:
+%\appendix[Proof of the Zonklar Equations]
+% or
+%\appendix  % for no appendix heading
+% do not use \section anymore after \appendix, only \section*
+% is possibly needed
+
+% use appendices with more than one appendix
+% then use \section to start each appendix
+% you must declare a \section before using any
+% \subsection or using \label (\appendices by itself
+% starts a section numbered zero.)
+%
+
+
+% Can use something like this to put references on a page
+% by themselves when using endfloat and the captionsoff option.
+
+\backmatter
+
+\bmhead{Acknowledgements}
+None.
+
+\section*{Declarations}
+
+\bmhead{Funding}
+The authors received no specific funding for this study.
+
+\bmhead{Author contributions}
+Conceptualization, D.T. and A.C.; methodology, D.T.,
+A.C. and S.A.; software, D.T.; validation, D.T., A.C. and I.O.; formal
+analysis, D.T. and S.A.; investigation, D.T.; data curation, D.T.;
+writing -- original draft preparation, D.T.; writing -- review and
+editing, A.C., S.A., I.O. and M.S.K.; supervision, A.C.; project
+administration, A.C. All authors have read and agreed to the published
+version of the manuscript.
+
+\bmhead{Data availability}
+The locked, structured CSV result files and per-seed evaluation
+records that support the findings of this study are available at
+\url{https://github.com/carieanil1204/v2x-multiuav-trust-artifact}.
+
+\bmhead{Code availability}
+The ns-3 simulation code, trust-management framework implementation,
+and analysis scripts used to generate the locked, structured CSV
+summaries reported in this study are available at
+\url{https://github.com/carieanil1204/v2x-multiuav-trust-artifact}.
+The repository will be updated before publication with the frozen simulator
+source and hashes, the run scripts, the scoring and statistics scripts, the
+final CSV files with checksums, and a manifest mapping every table to its
+files. A permanent archive with an assigned DOI will be deposited via Zenodo
+prior to publication.
+
+\bmhead{Ethics approval and consent to participate}
+Not applicable. This study did not involve human
+participants or animal subjects; all results were obtained from ns-3
+network simulations.
+
+\bmhead{Competing interests}
+The authors declare no conflicts of interest. The
+funders had no role in the design of the study; in the collection, analyses,
+or interpretation of data; in the writing of the manuscript; or in the
+decision to publish the results.
+
+\bmhead{Abbreviations}
+\indent The following abbreviations are used in this manuscript:\\
+
+\noindent
+\begin{tabular}{@{}ll}
+BAN     & Ban (final demotion decision)\\
+CUSUM   & Cumulative Sum\\
+MEC     & Multi-access Edge Computing\\
+UAV     & Unmanned Aerial Vehicle\\
+V2X     & Vehicle-to-Everything\\
+VeReMi  & Vehicular Reference Misbehavior (dataset)\\
+\end{tabular}
+
+\bibliography{references}
+
+\end{document}
